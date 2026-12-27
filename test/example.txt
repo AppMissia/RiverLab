@@ -1,0 +1,55 @@
+PokerStars Hand #100001: Hold'em No Limit ($0.25/$0.50 USD) - 2025/01/01 12:00:00 ET
+Table 'Example' 6-max Seat #1 is the button
+Seat 1: Example A ($50 in chips)
+Seat 2: Example Hero ($50 in chips)
+Example A: posts small blind $0.25
+Example Hero: posts big blind $0.50
+*** HOLE CARDS ***
+Dealt to Example Hero [Ah Kh]
+Example A: raises $0.50 to $1
+Example Hero: raises $2 to $3
+Example A: calls $2
+*** FLOP *** [Qh 9s 4h]
+Example Hero: checks
+Example A: bets $1
+Example Hero: calls $1
+*** TURN *** [Qh 9s 4h] [2c]
+Example Hero: checks
+Example A: checks
+*** RIVER *** [Qh 9s 4h 2c] [8h]
+Example Hero: bets $5
+Example A: folds
+Uncalled bet ($5) returned to Example Hero
+Example Hero collected $7.60 from pot
+*** SUMMARY ***
+Total pot $8 | Rake $0.40
+Board [Qh 9s 4h 2c 8h]
+Seat 1: Example A (button) (small blind) folded on the River
+Seat 2: Example Hero (big blind) collected ($7.60)
+
+PokerStars Hand #100002: Tournament #101, $5.00+$0.50 USD Hold'em No Limit - Level III (50/100) - 2025/01/03 11:03:00 ET
+Table 'Example 2' 9-max Seat #3 is the button
+Seat 1: Example A (1800 in chips)
+Seat 2: Example B (2500 in chips)
+Seat 3: Example Hero (3000 in chips)
+Example A: posts the ante 10
+Example B: posts the ante 10
+Example Hero: posts the ante 10
+Example A: posts small blind 50
+Example B: posts big blind 100
+*** HOLE CARDS ***
+Dealt to Example Hero [Tc Td]
+Example Hero: raises 100 to 200
+Example A: folds
+Example B: calls 100
+*** FLOP *** [Qh 9s 4h]
+Example B: bets 200
+Example Hero: folds
+Uncalled bet (200) returned to Example B
+Example B collected 480 from pot
+*** SUMMARY ***
+Total pot 480 | Rake 0
+Board [Qh 9s 4h]
+Seat 1: Example A (small blind) folded before Flop
+Seat 2: Example B (big blind) collected (480)
+Seat 3: Example Hero (button) folded on the Flop

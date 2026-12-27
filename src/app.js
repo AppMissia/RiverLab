@@ -1,4 +1,4 @@
-const modes={analysis:'Анализ',trainer:'Тренажёр',solver:'Солвер',history:'История'};
+const modes={analysis:'Анализ',trainer:'Тренажёр',solver:'Солвер',stats:'Статистика',history:'История'};
 const main=$('main'), modal=$('dialog');
 const base={pot:12,bet:6,mtt:false,stacks:[20,32,8],prizes:[500,300,200]};
 const defaults=()=>({...structuredClone(base),hero:P.parse('AhKh'),board:P.parse('Qh9s4h'),keys:[...P.matrix],exact:null});
@@ -11,12 +11,16 @@ const modeBar=g=>segments(['Кэш','Турнир'],+g.mtt,'mode');
 const saveButton=()=>btn('Сохранить','save','save','primary');
 function render(){
   page=Object.hasOwn(modes,location.hash.slice(1))?location.hash.slice(1):'analysis';
+  if(page!=='analysis')review=null;
+  if(page!=='trainer')drill=null;
   $('nav').innerHTML=Object.entries(modes).map(([k,v])=>`<a href="#${k}" class="${k===page?'current':''}">${icon(k)}${v}</a>`).join('');
-  ({analysis,trainer,solver,history:historyView})[page]();
+  ({analysis,trainer,solver,stats,history:historyView})[page]();
 }
 function analysis(){
   const g=game;
   main.innerHTML=top('Анализ раздачи',btn('Примеры','examples','trainer','flat')+btn('Случайная','random','shuffle')+saveButton())+`
+    ${review?`<div class="call neutral replay">${icon('history')}<div><b>${review.demo?'Учебный пример':review.mtt?'Турнир':'Кэш'} · ${review.pos} · Ваше действие — ${review.call?'колл':'фолд'}</b>
+    <p>Решение на момент ставки. Выберите предполагаемый диапазон соперника. Расчёт ведётся в BB без будущих ставок, рейка и ICM.</p></div>${btn('К статистике','backStats')}</div>`:''}
     <div class="layout">
     <section>
       <div class="between">${heading('Параметры раздачи','cards')}${modeBar(g)}</div>
@@ -197,6 +201,7 @@ function newQuiz(){
   }
 }
 function trainer(){
+  if(drill){drillView();return;}
   if(!quiz)newQuiz();
   const {g,r,d}=quiz;
   const done=answer!=null;
@@ -224,30 +229,27 @@ function persist(items){
 }
 function historyView(){
   const items=saved.map((item,i)=>({...item,i})).filter(x=>+x.g.mtt===historyMode);
-  main.innerHTML=top('История',segments(['Кэш','Турниры'],historyMode,'historyMode'))+
+  const rows=hiddenTest&&lockedThreshold===null?Scenarios.split(items).early.reverse():items;
+  main.innerHTML=top('История',btn('Импорт CSV','import:csv','upload')+segments(['Кэш','Турниры'],historyMode,'historyMode'))+
   (!items.length?`<section class="emptyState">${icon('save',50)}<h2>Нет сохранённых раздач</h2><p>Сохраните раздачи в анализаторе, чтобы сравнить стратегии колла на своей выборке.</p>${btn('К анализу','analyze','analysis','primary')}</section>`:
   `<section><div class="between">${heading('Проверка стратегии','analysis')}${btn('Скачать CSV','csv','download')}</div>
   <p>Колл, если эквити превышает ${historyMode?'порог ICM':'шансы банка'} как минимум на <b id="limit"></b> п. п. В остальных случаях фолд.</p>
-  <input type="range" name="threshold" aria-label="Запас эквити" min="-20" max="30" step="1" value="${threshold}"><div class="metrics" id="test"></div>
+  <input type="range" name="threshold" aria-label="Запас эквити" min="-20" max="30" step="1" value="${threshold}"><div class="metrics" id="test"></div><div id="checkPolicy"></div>
   <p>Среднее EV решения относительно фолда по сохранённым сценариям, с одинаковым весом каждой записи. Это оценка модели, а не фактический выигрыш.</p></section>
-  <section>${heading('Раздачи · '+items.length,'history')}
-  ${items.map(({g,d,r,time,i})=>`<div class="record"><div>${handText(g.hero)}</div><div>${handText(g.board)||'Префлоп'}</div><div>${new Date(time).toLocaleDateString('ru-RU')}<br>${g.bet} в ${g.pot} BB</div><div>Эквити ${pct(r.eq)}<br>EV ${signed(d.ev)}${unit(g)}</div><div class="row">${btn('Открыть','load:'+i)}<button aria-label="Удалить" data-act="delete:${i}" class="flat">${icon('trash')}</button></div></div>`).join('')}</section>`);
+  <section>${heading('Раздачи · '+rows.length,'history')}
+  ${rows.map(({g,d,r,time,i})=>`<div class="record"><div>${handText(g.hero)}</div><div>${handText(g.board)||'Префлоп'}</div><div>${new Date(time).toLocaleDateString('ru-RU')}<br>${g.bet} в ${g.pot} BB</div><div>Эквити ${pct(r.eq)}<br>EV ${signed(d.ev)}${unit(g)}</div><div class="row">${btn('Открыть','load:'+i)}<button aria-label="Удалить" data-act="delete:${i}" class="flat">${icon('trash')}</button></div></div>`).join('')}</section>`);
   historyStats();
 }
 function historyStats(){
   if(!$('#test'))return;
   const items=saved.filter(x=>+x.g.mtt===historyMode);
-  const calls=items.filter(x=>x.r.eq-x.d.threshold>=threshold/100);
-  const avg=xs=>signed(xs.reduce((n,x)=>n+x.d.ev,0)/items.length)+unit(items[0].g);
-  $('#limit').textContent=threshold;
-  $('#test').innerHTML=`<div>Коллов<strong>${calls.length} / ${items.length}</strong></div><div>EV стратегии<strong>${avg(calls)}</strong></div><div>EV всегда колл<strong>${avg(items)}</strong></div>`;
+  testView(items);
 }
 function csv(){
   const list=saved.filter(x=>+x.g.mtt===historyMode);
-  const rows=list.map(({g,r,d,time})=>[new Date(time).toISOString(),g.mtt?'ICM':'cash',g.hero.map(P.code).join(''),g.board.map(P.code).join(''),g.exact?g.exact.map(P.code).join(''):g.keys.join(' '),g.pot,g.bet,g.mtt?g.stacks.join('/'):'' ,g.mtt?g.prizes.join('/'):'',r.eq,d.threshold,d.chip,d.ev].join(','));
   const a=document.createElement('a');
   a.download='RiverLab.csv';
-  a.href=URL.createObjectURL(new Blob(['date,mode,hero,board,villain,pot,bet,stacks,prizes,equity,threshold,chipEV,EV\n'+rows.join('\n')],{type:'text/csv'}));
+  a.href=URL.createObjectURL(new Blob([Scenarios.exportData(list)],{type:'text/csv'}));
   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
 function applyChanges(){
@@ -260,22 +262,41 @@ function openGame(g){
 function handle(action){
   const [key,v]=action.split(':'),n=Number(v),g=active();
   switch(key){
+    case 'gameType':case 'demo':case 'period':case 'position':case 'onlySpots':changeStats(key,v);break;
+    case 'startDrills':startDrills();if(page==='trainer')trainer();break;
+    case 'endDrill':drill=null;location.hash='stats';break;
+    case 'respond':respond(!!n);break;
+    case 'advance':drill.index++;drill.result=null;drillView();scrollTo(0,0);break;
+    case 'statHelp':statHelp();break;
+    case 'replay':replay(v);break;
+    case 'backStats':location.hash='stats';break;
+    case 'list':listPage=n;renderHands(selectedHands().filter(h=>positionFilter==='Все'||h.pos===positionFilter));$('#played').scrollIntoView();break;
+    case 'clearHands':showDialog('Удалить импортированные раздачи?',`<p>Будут удалены кэш и турниры на этом устройстве. Сохранённые сценарии останутся в истории.</p>${btn('Удалить все раздачи','removePlayed','trash')}`);break;
+    case 'removePlayed':modal.close();if(storePlayed([]))changeStats('gameType',gameType);break;
+    case 'import':importDialog(v);break;
+    case 'acceptImport':acceptImport();break;
+    case 'partition':
+      if(n && Scenarios.split(saved.filter(x=>+x.g.mtt===historyMode)).n<2){notify('Нужны хотя бы два разных сценария');break;}
+      hiddenTest=!!n;lockedThreshold=null;historyView();break;
+    case 'holdout':lockedThreshold=lockedThreshold===null?threshold:null;historyView();break;
     case 'examples':examples();break;
-    case 'example':loadExample(n);break;
+    case 'example':review=null;loadExample(n);break;
     case 'size':
+      review=null;$('.replay')?.remove();
       game.bet=+(game.pot*n/100).toFixed(4);
       $('input[name=bet]').value=game.bet;
       refresh();break;
     case 'close':modal.close();break;
     case 'help':help(v);break;
-    case 'mode':g.mtt=!!n;applyChanges();break;
+    case 'mode':review=null;g.mtt=!!n;applyChanges();break;
     case 'random':{
+      review=null;
       const a=deal(7);
       if(page==='solver')river.board=a.slice(2);
       else {game.hero=a.slice(0,2);game.board=a.slice(2,2+game.board.length);game.exact=null;}
       applyChanges();break;
     }
-    case 'clear':game.board=[];render();break;
+    case 'clear':review=null;game.board=[];render();break;
     case 'hero':case 'exact':case 'board':pick(key,n);break;
     case 'slot':
       if(n===draft.index&&n<draft.cards.length)draft.cards.splice(n,1);
@@ -285,12 +306,12 @@ function handle(action){
       draft.index=Math.min(draft.index+1,draft.max-1);
       showDeck();break;
     case 'erase':draft.cards=[];draft.index=0;showDeck();break;
-    case 'applyCards':g[draft.key]=draft.cards;modal.close();applyChanges();break;
+    case 'applyCards':if(draft.key!=='exact')review=null;g[draft.key]=draft.cards;modal.close();applyChanges();break;
     case 'range':rangeEditor(v);break;
     case 'preset':draft.keys=new Set(P.presets[n]?.keys||[]);refreshRange();break;
     case 'toggle':if(!draft.keys.delete(v))draft.keys.add(v);refreshRange();break;
     case 'applyRange':g[draft.key]=Array.from(draft.keys);if(draft.key==='keys')g.exact=null;modal.close();applyChanges();break;
-    case 'next':game.board.push(n);render();break;
+    case 'next':review=null;game.board.push(n);render();break;
     case 'graph':graph=n;chart();break;
     case 'side':side=n;query='';strategy();break;
     case 'run':runSolver();break;
@@ -302,17 +323,18 @@ function handle(action){
     case 'save':
       if(!choice){notify('Проверьте параметры раздачи.');break;}
       if(persist([{g:structuredClone(game),r:{eq:result.eq},d:choice,time:Date.now()},...saved])){
-        historyMode=+game.mtt;notify('Раздача сохранена в истории');
+        resetSplit();historyMode=+game.mtt;notify('Раздача сохранена в истории');
       }break;
-    case 'historyMode':historyMode=n;historyView();break;
+    case 'historyMode':resetSplit();historyMode=n;historyView();break;
     case 'analyze':location.hash='analysis';break;
     case 'load':openGame(saved[n].g);break;
     case 'delete':showDialog('Удалить раздачу?',`<p>${handText(saved[n].g.hero)} · ${handText(saved[n].g.board)}</p>${btn('Удалить','confirm:'+n,'trash')}`);break;
-    case 'confirm':persist(saved.filter((_,i)=>i!==n));modal.close();historyView();break;
+    case 'confirm':resetSplit();persist(saved.filter((_,i)=>i!==n));modal.close();historyView();break;
     case 'csv':csv();break;
   }
 }
 $('#help').innerHTML=icon('help')+'Справка';
+modal.addEventListener('close',cancelImport);
 $('#help').onclick=()=>help();
 document.addEventListener('click',e=>{
   const el=e.target.closest('[data-act]');
@@ -320,11 +342,13 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('input',e=>{
   const {name,value}=e.target,g=active();
+  if(name==='drillRange'){drill.range=+value;drillView();return;}
   if(name==='search'){query=value;freqRows();return;}
   if(name==='threshold'){threshold=+value;historyStats();return;}
   if(['bet','pot','iterations'].includes(name))g[name]=+value;
   else if(/^[sp][012]$/.test(name))g[name[0]==='s'?'stacks':'prizes'][+name[1]]=+value;
   else return;
+  review=null;$('.replay')?.remove();
   if(page==='solver'){stop();strategy();}else refresh();
 });
 function hint(e){

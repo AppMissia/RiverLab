@@ -1,0 +1,10 @@
+# Keep local hand histories, player profiles and analysis exports out of git.
+*.csv
+*.txt
+!test/example.txt
+/imports/
+/hands/
+/profiles/
+*.log
+__pycache__/
+.DS_Store

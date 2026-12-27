@@ -268,3 +268,73 @@ select{margin-left:6px;padding:8px}
   .top .row button[data-act=examples]{padding:4px 0;margin-right:4px}
   .top .row button[data-act=examples] svg{display:none}
 }
+
+/* Played hands and strategy validation */
+.filters,.filters>.row,.replay,.emptyState .row{flex-wrap:wrap}
+.filters>.row{gap:8px}
+.chip{padding:7px 13px;font-size:13px;font-weight:600}
+.chip.on,.chosen{background:#1b342e;color:var(--green);border-color:#255044}
+.performance .between span,.chartWrap,.numbers{font-size:13px;color:var(--muted)}
+.performance span b{color:var(--ink)}
+.performance p,#played p{font-size:13px;margin-bottom:0}
+.numbers{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;line-height:1.5;margin:22px 0 8px}
+.numbers>div+div{border-left:1px solid var(--line);padding-left:14%}
+.numbers b{display:block;font-size:clamp(18px,2vw,26px);letter-spacing:-.5px;color:var(--ink);overflow-wrap:anywhere}
+.numbers b.good,.chosen button.flat{color:var(--green)}
+.numbers b.bad{color:#ff8a92}
+.chartWrap{margin:18px 0 20px;padding:16px 0;border-block:1px solid var(--line)}
+.curve{position:relative;margin-left:62px;height:202px;cursor:crosshair;touch-action:pan-y}
+.curve svg{width:100%;height:100%}
+#pointLabel{font-size:14px;text-align:right;color:#cad0da;min-height:24px}
+#marker{position:absolute;top:6%;bottom:6%;border-right:1px dashed var(--green);pointer-events:none}
+.labels{position:absolute;top:2%;bottom:2%;right:calc(100% + 9px);display:flex;flex-direction:column;justify-content:space-between}
+.scale{margin-left:62px}
+.overflow{overflow-x:auto}
+.overflow table{margin-top:16px;white-space:nowrap}
+.overflow th{font-weight:600}
+.overflow td:first-child,.overflow th:first-child{position:sticky;left:0;background:var(--surface)}
+.clean{margin-top:18px}
+#sourceFile{max-width:100%;width:100%;padding:20px 12px;border:1px dashed #535868;border-radius:10px}
+#sourceFile::file-selector-button{background:#333844;border:none;color:var(--ink);padding:9px 14px;margin-right:8px;border-radius:8px;cursor:pointer}
+#checkPolicy>.between{flex-wrap:wrap}
+#checkPolicy>.between .primary,.replay button{font-size:13px}
+.replay{margin-bottom:20px;align-items:center}
+.replay div{flex:1;min-width:180px}
+#played .record{display:grid;grid-template-columns:1fr 1fr 2fr 1fr 110px}
+#played .record>div:last-child{text-align:right}
+#played .record button{font-size:13px;padding:7px 12px}
+@media(max-width:955px){
+  nav{gap:14px;font-size:13px}
+  .bar{gap:2.5%}
+  .numbers{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .numbers div:nth-child(4){border:0;padding-left:0}
+  #played .record{grid-template-columns:1.5fr 1fr 1fr}
+  #played .record div:nth-child(3){grid-column:1/3;grid-row:2}
+  #played .record b{text-align:right}
+}
+@media(max-width:730px){
+  nav{gap:4px}
+  .filters button{font-size:12px}
+  .curve{height:155px;margin-left:48px}
+  .chartWrap,.performance .between span{font-size:12px}
+  #pointLabel{font-size:12px}
+  .top>.row{flex-wrap:wrap}
+  .scale{margin-left:48px}
+  .numbers b{font-size:18px}
+  .numbers{gap:9px 3px}
+  .numbers>div+div{padding-left:8%}
+  .numbers div:nth-child(4){padding-left:0}
+  .overflow table td,.overflow table th{padding:7px}
+}
+@media(max-width:395px){
+  nav a{font-size:10.5px}
+  #played .record{font-size:11px;gap:8px 3px}
+  #played .record button{padding:6px 7px;font-size:12px}
+  .numbers b{font-size:16px}
+}
+@media(max-width:470px){
+  .overflow table td,.overflow table th{font-size:11px;padding:8px 3px}
+  .overflow table button.flat{padding:3px 0}
+  .overflow table th{white-space:normal;line-height:1.2}
+  .overflow table td:nth-child(6),.overflow table th:nth-child(6){display:none}
+}

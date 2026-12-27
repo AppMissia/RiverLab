@@ -96,4 +96,58 @@ with sync_playwright() as pw:
     assert page.locator(".record").count() == 0
     assert not errors, errors
     print("Browser checks passed")
+    nav("stats")
+    click("demo")
+    for width in [320,390,575,768,960,1132,1440]:
+        page.set_viewport_size({"width":width,"height":900})
+        check_size()
+    click("position:BB")
+    assert "BB" in page.locator(".performance h2").inner_text()
+    click("demo")
+    page.get_by_role('button', name='Импорт .txt').click()
+    demo_path = os.path.join(os.path.dirname(__file__), "example.txt")
+    page.locator("#sourceFile").set_input_files(demo_path)
+    click("acceptImport")
+    assert "+7,20" in page.locator(".numbers").inner_text()
+    click("gameType:1")
+    assert "-2,10" in page.locator(".numbers").inner_text()
+    click("startDrills")
+    assert "В игре" not in page.locator("main").inner_text()
+    page.locator("[name=drillRange]").select_option("1")
+    click("respond:1")
+    assert page.locator("tbody tr").first.locator("td").nth(1).inner_text()=="Фолд"
+    click("advance")
+    assert "Упущенное EV" in page.locator(".metrics").inner_text()
+    click("endDrill")
+    click("replay:100002")
+    assert page.locator("[name=pot]").input_value()=="4.8"
+    assert page.locator("[name=bet]").input_value()=="2"
+    assert "фолд" in page.locator(".replay").inner_text()
+    click("save")
+    nav("stats")
+    page.get_by_role('button', name='Импорт .txt').click()
+    page.locator("#sourceFile").set_input_files(demo_path)
+    page.get_by_text("Повторов 2", exact=False).wait_for()
+    click("close")
+    click("clearHands")
+    click("removePlayed")
+    nav("history")
+    page.set_viewport_size({"width":365,"height":800})
+    click("partition:1")
+    assert page.locator(".record").count()==1
+    click("holdout")
+    assert "Контрольная выборка" in page.locator("#checkPolicy").inner_text()
+    assert page.locator("[name=threshold]").is_disabled()
+    check_size()
+    click("partition:0")
+    click("delete:1")
+    click("confirm:1")
+    click("import:csv")
+    page.locator("#sourceFile").set_input_files(event.value.path())
+    click("acceptImport")
+    assert page.locator(".record").count()==2
+    page.reload()
+    assert page.locator(".record").count()==2
+    assert not errors, errors
+    print("Imports, statistics and holdout checks passed")
     browser.close()
