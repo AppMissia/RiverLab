@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/windows.yml', 'desktop/**', 'test/windows.ps1', 'src/**', 'build.js']
+    paths: ['RiverLab-Windows-x64.zip', '.github/workflows/windows.yml', 'desktop/**', 'test/windows.ps1', 'src/**', 'build.js']
 permissions:
   contents: read
 jobs:
@@ -21,3 +21,17 @@ jobs:
       - run: node desktop/build.js
       - run: ./test/windows.ps1
         shell: pwsh
+
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Run the exact programs shipped in the download
+        shell: pwsh
+        run: |
+          Get-FileHash RiverLab-Windows-x64.zip
+          Expand-Archive RiverLab-Windows-x64.zip -DestinationPath package
+          ./test/windows.ps1 -AppFolder "$PWD/package"

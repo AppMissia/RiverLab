@@ -1,7 +1,7 @@
+param([string]$AppFolder = (Join-Path (Split-Path $PSScriptRoot -Parent) 'desktop'))
 $ErrorActionPreference = 'Stop'
-$root = Split-Path $PSScriptRoot -Parent
 foreach ($name in @('RiverLabFlow.exe', 'RiverLab.exe')) {
-    $exe = Join-Path $root "desktop/$name"
+    $exe = Join-Path $AppFolder $name
     $log = Join-Path $env:TEMP 'riverlab-test.log'
     $process = Start-Process -FilePath $exe -ArgumentList '--self-test' -PassThru
     $ended = $process.WaitForExit(30000)

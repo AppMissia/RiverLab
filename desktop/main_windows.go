@@ -34,7 +34,7 @@ var (
 
 var check = len(os.Args) == 2 && os.Args[1] == "--self-test"
 
-const origin = "https://riverlab.invalid/"
+const host = "riverlab.example"
 
 type windowClass struct {
 	size, style                        uint32
@@ -127,24 +127,31 @@ func createWindow() (uintptr, error) {
 	}
 	return hwnd, nil
 }
-func serve(request *edge.ICoreWebView2WebResourceRequest, args *edge.ICoreWebView2WebResourceRequestedEventArgs) {
-	uri, err := request.GetUri()
-	trace("Serving " + uri)
-	body, code, reason := []byte("Offline"), 404, "Not Found"
-	if err == nil && strings.SplitN(uri, "#", 2)[0] == origin {
-		body, code, reason = document, 200, "OK"
-		if check {
-			body = []byte(strings.Replace(string(body), "<script>", `<script>window.addEventListener('error',e=>chrome.webview.postMessage('error '+e.message));window.addEventListener('unhandledrejection',e=>chrome.webview.postMessage('exception '+String(e.reason)));</script><script>`, 1))
-		}
+
+// Map only this application's HTML. Each window has its own temporary
+// asset directory. Both apps share the same WebView2 origin and profile.
+func loadPage(browser *edge.Chromium, assets string) error {
+	page := "review.html"
+	if title == "RiverLab Flow" {
+		page = "flow.html"
 	}
-	response, err := view.Environment().CreateWebResourceResponse(body, code, reason,
-		"Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nContent-Security-Policy: default-src 'none'; img-src blob: data:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; worker-src blob:; base-uri 'none'; form-action 'none'\r\n")
-	if err != nil {
-		alert(err.Error())
-		return
+	contents := strings.Replace(string(document), "<head>", `<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob: data:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; worker-src blob:; base-uri 'none'; form-action 'none'">`, 1)
+	if check {
+		contents = strings.Replace(contents, "<script>", `<script>window.addEventListener('error',e=>chrome.webview.postMessage('error '+e.message));window.addEventListener('unhandledrejection',e=>chrome.webview.postMessage('exception '+String(e.reason)));</script><script>`, 1)
 	}
-	defer response.Release()
-	_ = args.PutResponse(response)
+	if err := os.WriteFile(filepath.Join(assets, page), []byte(contents), 0600); err != nil {
+		return err
+	}
+	hostView := browser.GetICoreWebView2_3()
+	if hostView == nil {
+		return fmt.Errorf("Обновите Microsoft Edge WebView2 Runtime.")
+	}
+	defer hostView.Release()
+	if err := hostView.SetVirtualHostNameToFolderMapping(host, assets, edge.COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_DENY); err != nil {
+		return err
+	}
+	browser.Navigate("https://" + host + "/" + page)
+	return nil
 }
 func run() error {
 	if len(os.Args) > 1 && os.Args[1] == "--licenses" {
@@ -175,7 +182,7 @@ func run() error {
 	browser := edge.NewChromium()
 	browser.DataPath = folder
 	browser.SetErrorCallback(func(err error) { alert("Ошибка WebView2\n" + err.Error()) })
-	browser.WebResourceRequestedCallback = serve
+
 	browser.MessageCallback = func(s string, _ *edge.ICoreWebView2, _ *edge.ICoreWebView2WebMessageReceivedEventArgs) {
 		trace("Browser: " + s)
 		if check && s == "TestSuccess" {
@@ -197,11 +204,11 @@ func run() error {
 	}
 	trace("Embedded")
 	view = browser
-	browser.AddWebResourceRequestedFilter("*", edge.COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT)
+
 	if check {
 		browser.NavigationCompletedCallback = func(_ *edge.ICoreWebView2, _ *edge.ICoreWebView2NavigationCompletedEventArgs) {
 			trace("Navigation completed")
-			browser.Eval(`window.chrome.webview.postMessage('DOM '+document.title+' '+document.readyState+' '+document.body.innerText.slice(0,100));` + checkScript)
+			browser.Eval(`window.chrome.webview.postMessage('DOM '+location.href+' '+document.title+' '+document.readyState+' '+document.body.innerText.slice(0,100));` + checkScript)
 		}
 	}
 	_ = browser.AllowExternalDrag(true)
@@ -210,7 +217,14 @@ func run() error {
 		return err
 	}
 	trace("Navigating")
-	browser.Navigate(origin)
+	assets, err := os.MkdirTemp("", "riverlab-assets-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(assets)
+	if err = loadPage(browser, assets); err != nil {
+		return err
+	}
 	user.NewProc("ShowWindow").Call(hwnd, 5)
 	user.NewProc("UpdateWindow").Call(hwnd)
 	get, translate, dispatch := user.NewProc("GetMessageW"), user.NewProc("TranslateMessage"), user.NewProc("DispatchMessageW")
