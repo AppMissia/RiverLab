@@ -165,6 +165,11 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	session, err := startSession(local)
+	if err != nil {
+		return err
+	}
+	defer session.finish()
 	folder := filepath.Join(local, "RiverLab", "WebView2")
 	if check {
 		folder = filepath.Join(local, "RiverLab", "TestProfile")
@@ -183,7 +188,14 @@ func run() error {
 	browser.DataPath = folder
 	browser.SetErrorCallback(func(err error) { alert("Ошибка WebView2\n" + err.Error()) })
 
-	browser.MessageCallback = func(s string, _ *edge.ICoreWebView2, _ *edge.ICoreWebView2WebMessageReceivedEventArgs) {
+	browser.MessageCallback = func(s string, _ *edge.ICoreWebView2, args *edge.ICoreWebView2WebMessageReceivedEventArgs) {
+		if strings.HasPrefix(s, "updates:") {
+			source, err := args.GetSource()
+			if err == nil && strings.HasPrefix(source, "https://"+host+"/") {
+				browser.Eval(session.command(s))
+			}
+			return
+		}
 		trace("Browser: " + s)
 		if check && s == "TestSuccess" {
 			passed = true
@@ -205,8 +217,9 @@ func run() error {
 	trace("Embedded")
 	view = browser
 
-	if check {
-		browser.NavigationCompletedCallback = func(_ *edge.ICoreWebView2, _ *edge.ICoreWebView2NavigationCompletedEventArgs) {
+	browser.NavigationCompletedCallback = func(_ *edge.ICoreWebView2, _ *edge.ICoreWebView2NavigationCompletedEventArgs) {
+		browser.Eval(updateUI)
+		if check {
 			trace("Navigation completed")
 			browser.Eval(`window.chrome.webview.postMessage('DOM '+location.href+' '+document.title+' '+document.readyState+' '+document.body.innerText.slice(0,100));` + checkScript)
 		}

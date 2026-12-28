@@ -19,5 +19,9 @@
   chrome.webview.postMessage('paste '+data.files.length);
   document.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data}));
   while(!document.querySelector('.flowImage img'))await wait();
+  while(!document.querySelector('#updateVersion')?.textContent.match(/\d+\.\d+\.\d+/))await wait();
+  document.querySelector('#updateButton').click();
+  if(!document.querySelector('#updateButton')||!document.querySelector('#updateVersion').closest('dialog').open)return;
+  window.chrome.webview.postMessage('Update panel '+(document.querySelector('#updateAuto').checked?'installed':'portable'));
   window.chrome.webview.postMessage('TestSuccess');
 })();

@@ -4,7 +4,7 @@ const {execFileSync}=require('node:child_process');
 process.chdir(__dirname+'/..');
 require('../build');
 process.chdir(__dirname);
-const version='0.7.0.0';
+const version=fs.readFileSync('version','utf8').trim()+'.0';
 const run=(args,env={})=>execFileSync('go',args,{stdio:'inherit',env:{...process.env,...env}});
 for(const [title,page,suite] of [['RiverLab Flow','../public/Flow.html','flow'],['RiverLab','../RiverLab.html','analysis']]){
   const binary=title.replace(' ','')+'.exe';

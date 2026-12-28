@@ -4,21 +4,23 @@ ManifestDPIAware true
 SetCompressor /SOLID lzma
 !include MUI2.nsh
 !include x64.nsh
+!include FileFunc.nsh
+!include WordFunc.nsh
 !define APPKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\RiverLab"
-!define VERSION "0.7.0"
+!define VERSION "0.8.0"
 !define MUI_ICON "icon.ico"
 !define MUI_UNICON "icon.ico"
 Name "RiverLab ${VERSION}"
 OutFile "..\RiverLab-Setup-x64.exe"
 InstallDir "$LOCALAPPDATA\Programs\RiverLab"
-VIProductVersion "0.7.0.0"
+VIProductVersion "0.8.0.0"
 VIAddVersionKey "FileDescription" "RiverLab for Windows"
 VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "ProductName" "RiverLab"
 VIAddVersionKey "LegalCopyright" "RiverLab contributors"
 
 !define MUI_WELCOMEPAGE_TITLE "Установка RiverLab"
-!define MUI_WELCOMEPAGE_TEXT "RiverLab — разбор раздач после игры.$\r$\nRiverLab Flow — снимки и заметки.$\r$\n$\r$\nМастер добавит ярлыки в меню «Пуск» и на рабочий стол. Установка действует только для вашей учётной записи.$\r$\n$\r$\nПеред обновлением закройте оба приложения. Снимки и история сохранятся."
+!define MUI_WELCOMEPAGE_TEXT "RiverLab — разбор раздач после игры.$\r$\nRiverLab Flow — снимки и заметки.$\r$\n$\r$\nМастер добавит ярлыки в меню «Пуск» и на рабочий стол. Установка действует только для вашей учётной записи. RiverLab проверяет GitHub раз в сутки при запуске и обновляется после закрытия обоих приложений. Проверку можно отключить.$\r$\n$\r$\nПеред обновлением закройте оба приложения. Снимки и история сохранятся."
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_RUN "$INSTDIR\RiverLabFlow.exe"
@@ -32,7 +34,68 @@ VIAddVersionKey "LegalCopyright" "RiverLab contributors"
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "Russian"
 
+!macro SetupLock
+  ; Mutual exclusion with both apps. A running process owns a handle
+  ; until its window closes. Also cover manual installation and uninstall.
+  System::Call 'kernel32::CreateMutexW(p 0, i 0, w "Local\RiverLab.Windows.Setup") p .r0 ?e'
+  Pop $1
+  ${If} $0 == 0
+  ${OrIf} $1 == 183
+    Abort
+  ${EndIf}
+  System::Call 'kernel32::OpenMutexW(i 0x100000, i 0, w "Local\RiverLab.Windows.Running") p .r1'
+  ${If} $1 != 0
+    MessageBox MB_ICONINFORMATION "Закройте RiverLab и Flow, затем повторите установку." /SD IDOK
+    Abort
+  ${EndIf}
+!macroend
+
+Function un.onInit
+  !insertmacro SetupLock
+FunctionEnd
+
 Function .onInit
+  !insertmacro SetupLock
+  ${GetParameters} $2
+  ClearErrors
+  ${GetOptions} $2 "/AUTOUPDATE" $3
+  ${IfNot} ${Errors}
+    ; Only upgrade a still-registered, older installation at the same location.
+    ReadRegStr $4 HKCU "${APPKEY}" "InstallLocation"
+    ReadRegStr $5 HKCU "${APPKEY}" "DisplayVersion"
+    ${If} $4 != "$INSTDIR"
+    ${OrIf} $5 == ""
+      Abort
+    ${EndIf}
+    ${VersionCompare} "${VERSION}" "$5" $6
+    ${If} $6 != 1
+      Abort
+    ${EndIf}
+    IfFileExists "$LOCALAPPDATA\RiverLab\Updates\disabled" 0 +2
+      Abort
+    ; The parent released the running mutex just before exiting. Wait
+    ; briefly for Windows to unmap both executables. Never kill a process.
+    StrCpy $2 60
+    tryopen:
+      ClearErrors
+      FileOpen $3 "$INSTDIR\RiverLab.exe" a
+      IfErrors stillbusy
+      FileClose $3
+      FileOpen $3 "$INSTDIR\RiverLabFlow.exe" a
+      IfErrors stillbusy
+      FileClose $3
+      Goto unlocked
+    stillbusy:
+      IntOp $2 $2 - 1
+      ${If} $2 == 0
+        Abort
+      ${EndIf}
+      Sleep 100
+      Goto tryopen
+    unlocked:
+  ${EndIf}
+  ClearErrors
+
   ${IfNot} ${RunningX64}
     MessageBox MB_ICONSTOP "Требуется 64-разрядная версия Windows." /SD IDOK
     Abort
@@ -52,8 +115,38 @@ Section
   SetShellVarContext current
   SetOutPath "$INSTDIR"
   SetOverwrite on
-  File "RiverLab.exe"
-  File "RiverLabFlow.exe"
+  ; Keep the previous pair until both new binaries are extracted and usable.
+  File "/oname=RiverLab.new" "RiverLab.exe"
+  File "/oname=RiverLabFlow.new" "RiverLabFlow.exe"
+  IfErrors failed
+  Delete "$INSTDIR\RiverLab.old"
+  Delete "$INSTDIR\RiverLabFlow.old"
+  ClearErrors
+  IfFileExists "$INSTDIR\RiverLab.exe" 0 +2
+    Rename "$INSTDIR\RiverLab.exe" "$INSTDIR\RiverLab.old"
+  IfErrors failed
+  IfFileExists "$INSTDIR\RiverLabFlow.exe" 0 +2
+    Rename "$INSTDIR\RiverLabFlow.exe" "$INSTDIR\RiverLabFlow.old"
+  IfErrors restoreReview
+  Rename "$INSTDIR\RiverLab.new" "$INSTDIR\RiverLab.exe"
+  IfErrors restorePair
+  Rename "$INSTDIR\RiverLabFlow.new" "$INSTDIR\RiverLabFlow.exe"
+  IfErrors 0 installed
+    Delete "$INSTDIR\RiverLab.exe"
+  restorePair:
+    Rename "$INSTDIR\RiverLabFlow.old" "$INSTDIR\RiverLabFlow.exe"
+  restoreReview:
+    Rename "$INSTDIR\RiverLab.old" "$INSTDIR\RiverLab.exe"
+  failed:
+    Delete "$INSTDIR\RiverLab.new"
+    Delete "$INSTDIR\RiverLabFlow.new"
+    SetErrorLevel 2
+    Abort
+  installed:
+    Delete "$INSTDIR\RiverLab.old"
+    Delete "$INSTDIR\RiverLabFlow.old"
+    ClearErrors
+
   File "/oname=README.txt" "README.md"
   File "/oname=NOTICES.txt" "NOTICES.md"
   WriteUninstaller "$INSTDIR\Uninstall.exe"

@@ -13,3 +13,7 @@ __pycache__/
 /desktop/*.exe
 /desktop/*.syso
 /desktop/check.js
+
+# Never commit private release keys
+*.pem
+*.key
