@@ -1,6 +1,6 @@
 const modes={analysis:'Анализ',trainer:'Тренажёр',solver:'Солвер',stats:'Статистика',history:'История'};
 const main=$('main'), modal=$('dialog');
-const base={pot:12,bet:6,mtt:false,stacks:[20,32,8],prizes:[500,300,200]};
+const base={pot:12,bet:6,rake:0,cap:0,mtt:false,stacks:[20,32,8],prizes:[500,300,200]};
 const defaults=()=>({...structuredClone(base),hero:P.parse('AhKh'),board:P.parse('Qh9s4h'),keys:[...P.matrix],exact:null});
 let game=defaults(), river={...structuredClone(base),board:P.parse('Qh9s4h2c8d'),ip:P.presets[2].keys,oop:P.presets[1].keys,iterations:1200};
 let page, result, choice, graph=0, draft, job, solved, side=0, query='',historyMode=0,threshold=0;
@@ -62,7 +62,7 @@ function refresh(){
     <div id="decision"></div>`;
   try{
     choice=P.decision(game,r);
-    $('#decision').innerHTML=decisionView(game,r,choice);
+    $('#decision').innerHTML=decisionView(game,r,choice)+betAnalysis(game,r,choice);
   }catch(e){$('#decision').textContent=e.message;}
 }
 function decisionView(g,r,d){
@@ -71,8 +71,9 @@ function decisionView(g,r,d){
   const note=uncertain?'Измените диапазон и сравните результаты.':`Эквити ${d.ev>0?'выше':'ниже'} порога ${g.mtt?'ICM ':''}на ${num(100*Math.abs(r.eq-d.threshold))} п. п. `;
   return `<div class="metrics"><div><span>Шансы банка ${info('ev','Расчёт шансов банка')}</span><strong>${pct(d.odds)}</strong></div>
     <div><span>EV колла ${info(g.mtt?'icm':'ev','Ожидаемый результат')}</span><strong class="${d.ev>=0?'good':'bad'}">${signed(d.ev)}${unit(g)}</strong></div></div>
-    ${g.mtt?`<p>Порог ICM ${pct(d.threshold)} · EV в фишках ${signed(d.chip)} BB<br>Выплата при фолде ${num(d.fold,2)} $ · При колле ${num(d.fold+d.ev,2)} $</p>`:''}
-    <div class="call ${uncertain?'neutral':d.ev<0?'negative':''}">${icon(uncertain?'info':d.ev>0?'trend':'undo',22)}<div><b>${title}</b><p>${note}Расчёт без дальнейших ставок и рейка.</p></div></div>
+    ${g.mtt?`<p>Порог ICM <b>${pct(d.threshold)}</b> · Премия за риск ${signed(100*(d.threshold-d.odds),1)} п. п.<br>EV в фишках ${signed(d.chip)} BB<br>Выплата при фолде ${num(d.fold,2)} $ · При колле ${num(d.fold+d.ev,2)} $</p>
+    <details class="payouts"><summary>Выплаты по исходам</summary>${d.outcomes.map((x,i)=>`<div class="between"><span>${['Поражение','Делёж','Победа'][i]}</span><b>${num(x,2)} $</b></div>`).join('')}</details>`:d.rake?`<p>Комиссия с банка ${num(d.rake,2)} BB · Порог с рейком <b>${pct(d.threshold,2)}</b><br>EV без рейка ${signed(d.chip)} BB</p>`:''}
+    <div class="call ${uncertain?'neutral':d.ev<0?'negative':''}">${icon(uncertain?'info':d.ev>0?'trend':'undo',22)}<div><b>${title}</b><p>${note}Расчёт без дальнейших ставок${d.rake?' с учётом рейка':''}.</p></div></div>
     <div class="footnote">${num(r.n,0)} ${r.sim?'симуляций · EV ± '+num(d.margin,2)+unit(g):'вариантов · Рук соперника '+num(r.count,0)} ${info('stats','Метод расчёта')}</div>`;
 }
 function chart(){
@@ -144,30 +145,65 @@ function solver(){
     <section id="frequencies" hidden></section>`;
   strategy();
 }
+let branch=0,rankFilter='';
 function strategy(){
   if(page!=='solver')return;
   $('#frequencies').hidden=!solved;
   $('#strategy').innerHTML=heading('Стратегия на ривере','solver');
   if(!solved){
-    $('#strategy').innerHTML+=job?`<p id="progress">Считаем стратегии…</p>${btn('Остановить','stop')}`:`<div class="emptyState">${icon('solver',52)}<h2>Задайте два диапазона</h2><p>Запустите расчёт, чтобы увидеть частоты ставки, чека, колла и фолда для каждой доступной руки.</p></div>`;
+    $('#strategy').innerHTML+=job?`<p id="progress">Считаем стратегии…</p>${btn('Остановить','stop')}`:`<div class="emptyState">${icon('solver',52)}<h2>Задайте два диапазона</h2><p>Выберите до трёх размеров ставки. Солвер построит одну стратегию, в которой они конкурируют с чеком.</p></div>`;
     return;
   }
-  const r=solved;
+  const r=solved,line=r.lines[branch],colors=['var(--green)','#6caffe','#f7c46c'];
   $('#strategy').innerHTML+=`<p>${num(r.total,0)} пар рук · ${r.iterations} итераций · ${river.mtt?'ICM':'Кэш'}</p>
-    ${[r.ip,r.oop].map(({freq},i)=>`<h3>${i?'Соперник после ставки':'Вы после чека'}</h3><div class="split"><i style="width:${100*freq}%"></i></div><div class="between"><b class="good">${i?'Колл':'Ставка'} ${pct(freq)}</b><b style="color:var(--purple)">${i?'Фолд':'Чек'} ${pct(freq===null?null:1-freq)}</b></div>`).join('')}
-    <div class="call neutral"><div><b>Ошибка равновесия ${num(r.gapA+r.gapB,5)}${unit(river)} ${info('solver','Как измеряется ошибка')}</b><p>Выгода от лучшего ответа для вас ${num(r.gapA,5)}, для соперника ${num(r.gapB,5)}${unit(river)} за раздачу. ${river.mtt?'В режиме ICM сходимость не гарантирована.':''}</p></div></div>`;
+    <h3>Ваши действия после чека</h3>
+    <div class="split" style="display:flex">${r.lines.map((l,i)=>`<i style="width:${100*l.ip.freq}%;background:${colors[i]}"></i>`).join('')}</div>
+    <table class="choices"><thead><tr><th>Действие</th><th>Частота</th><th>Колл в ответ</th></tr></thead><tbody>
+    ${r.lines.map((l,i)=>`<tr class="${branch===i?'chosen':''}"><td>${btn('Ставка '+l.bet+' BB','branch:'+i,'','flat')}</td><td style="color:${colors[i]}">${pct(l.ip.freq)}</td><td>${pct(l.oop.freq)}</td></tr>`).join('')}
+    <tr><td>Чек</td><td style="color:var(--purple)">${pct(r.check)}</td><td>—</td></tr></tbody></table>
+    <h3>Ответ на ставку ${line.bet} BB</h3><div class="split"><i style="width:${100*line.oop.freq}%"></i></div>
+    <div class="between"><b class="good">Колл ${pct(line.oop.freq)}</b><b style="color:var(--purple)">Фолд ${pct(line.oop.freq===null?null:1-line.oop.freq)}</b></div>
+    <div class="call neutral"><div><b>Ошибка равновесия ${num(r.gapA+r.gapB,5)}${unit(river)} ${info('solver','Как измеряется ошибка')}</b><p>Выгода от лучшего ответа для вас ${num(r.gapA,5)}, для соперника ${num(r.gapB,5)}${unit(river)} за раздачу. ${river.mtt||river.rake?'При переменной сумме выплат сходимость не гарантирована.':''}</p></div></div>`;
   $('#frequencies').innerHTML=`<div class="between">${heading('Частоты по рукам','grid')}${segments(['Вы','Соперник'],side,'side')}</div>
-  <p>Разница EV показывает преимущество ${side?'колла перед фолдом после ставки':'ставки перед чеком'}. Каждая строка учитывает блокеры.</p>
-  <input name="search" placeholder="Найти руку, например AKs" aria-label="Поиск руки"><div id="rows"></div>`;
+    <div class="between branchBar">${segments(r.lines.map(l=>l.bet+' BB'),branch,'branch')}${btn('Экспорт CSV','solverCsv','download','flat')}</div>
+    <p>${side?'Частота колла против':'Частота выбора'} ставки ${line.bet} BB. Яркость ячейки показывает частоту от 0 до 100%. Выберите группу, чтобы увидеть её комбинации.</p>
+    <div class="solverDetail"><div><div id="heat" class="matrix"></div><div class="between heatKey"><span>0%</span><i></i><span>100%</span></div></div>
+    <div><div class="between"><input name="search" placeholder="Найти руку, например AKs" aria-label="Поиск руки">${btn('Все','rank:all','','flat')}</div>
+    <div id="rows"></div><p>Δ EV показывает преимущество ${side?'колла перед фолдом':'выбранной ставки перед чеком'}. Частоты учитывают блокеры.</p></div></div>`;
   $('input[name=search]').value=query;
+  const groups=new Map();
+  for(const x of line[side?'oop':'ip'].rows){
+    const key=P.label(...x.hand);
+    const cell=groups.get(key)||{count:0,sum:0};
+    cell.count+=x.weight;cell.sum+=x.weight*x.freq;
+    groups.set(key,cell);
+  }
+  $('#heat').innerHTML=P.matrix.map(key=>{
+    const cell=groups.get(key);
+    if(!cell)return `<button disabled>${key}</button>`;
+    const f=cell.sum/cell.count;
+    return `<button data-act="rank:${key}" title="${key} · ${pct(f)}" style="background:rgba(81,226,174,${.06+.94*f});color:${f>.5?'#071d16':'#e5f8f2'}">${key}</button>`;
+  }).join('');
   freqRows();
 }
 function freqRows(){
-  const rows=solved[side?'oop':'ip'].rows.filter(x=>P.label(...x.hand).toLowerCase().includes(query.toLowerCase()));
-  $('#rows').innerHTML=rows.length?`<table><thead><tr><th>Рука</th><th>${side?'Колл':'Ставка'}</th><th>${side?'Фолд':'Чек'}</th><th>Δ EV${unit(river)}</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${handText(x.hand)}</td><td class="good">${pct(x.freq)}</td><td>${pct(1-x.freq)}</td><td>${signed(x.delta,3)}</td></tr>`).join('')}</tbody></table>`:'<p>Нет подходящих комбинаций</p>';
+  const rows=solved.lines[branch][side?'oop':'ip'].rows.filter(x=>{
+    const label=P.label(...x.hand);
+    return rankFilter?label===rankFilter:label.toLowerCase().includes(query.toLowerCase());
+  });
+  document.querySelectorAll('#heat button').forEach(el=>el.classList.toggle('focus',el.textContent===rankFilter));
+  const check=side||solved.lines.length===1;
+  $('#rows').innerHTML=rows.length?`<table><thead><tr><th>Рука</th><th>${side?'Колл':'Ставка'}</th><th>${side?'Фолд':check?'Чек':'Остальные'}</th><th>Δ EV${unit(river)}</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${handText(x.hand)}</td><td class="good">${pct(x.freq)}</td><td>${pct(1-x.freq)}</td><td>${signed(x.delta,3)}</td></tr>`).join('')}</tbody></table>`:'<p>Нет подходящих комбинаций</p>';
+}
+function solverCsv(){
+  const lines=['mode,board,pot,bet,side,hand,action,frequency,deltaEV'];
+  for(const l of solved.lines)for(const who of ['ip','oop'])for(const row of l[who].rows){
+    lines.push([river.mtt?'ICM':'cash',river.board.map(P.code).join(''),river.pot,l.bet,who,row.hand.map(P.code).join(''),who==='ip'?'bet':'call',row.freq,row.delta].join(','));
+  }
+  downloadCsv('RiverLab-solver.csv',lines.join('\n'));
 }
 function stop(){
-  job?.terminate();job=null;solved=null;query='';side=0;
+  job?.terminate();job=null;solved=null;query='';side=0;branch=0;rankFilter='';
 }
 function runSolver(){
   stop();
@@ -247,9 +283,12 @@ function historyStats(){
 }
 function csv(){
   const list=saved.filter(x=>+x.g.mtt===historyMode);
+  downloadCsv('RiverLab.csv',Scenarios.exportData(list));
+}
+function downloadCsv(filename,data){
   const a=document.createElement('a');
-  a.download='RiverLab.csv';
-  a.href=URL.createObjectURL(new Blob([Scenarios.exportData(list)],{type:'text/csv'}));
+  a.download=filename;
+  a.href=URL.createObjectURL(new Blob([data],{type:'text/csv'}));
   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
 function applyChanges(){
@@ -313,7 +352,23 @@ function handle(action){
     case 'applyRange':g[draft.key]=Array.from(draft.keys);if(draft.key==='keys')g.exact=null;modal.close();applyChanges();break;
     case 'next':review=null;game.board.push(n);render();break;
     case 'graph':graph=n;chart();break;
-    case 'side':side=n;query='';strategy();break;
+    case 'side':side=n;rankFilter='';query='';strategy();break;
+    case 'rank':rankFilter=v==='all'?'':v;query='';$('input[name=search]').value=rankFilter;freqRows();break;
+    case 'branch':branch=n;strategy();break;
+    case 'solverCsv':solverCsv();break;
+    case 'sizing':{
+      const bets=g.extraBets||[];
+      while(bets.length<n){
+        const candidate=[1,.5,.33,1.5,2].map(k=>+(g.pot*k).toFixed(4)).find(x=>x!==g.bet&&!bets.includes(x));
+        bets.push(candidate||g.bet+1);
+      }
+      g.extraBets=bets.slice(0,n);applyChanges();break;
+    }
+    case 'presetBets':{
+      const [first,...rest]=(n?[.5,1,1.5]:[1/3,2/3,1]).map(x=>+(g.pot*x).toFixed(4));
+      g.bet=first;g.extraBets=rest;applyChanges();break;
+    }
+    case 'setBet':review=null;$('.replay')?.remove();g.bet=n;$('input[name=bet]').value=n;refresh();break;
     case 'run':runSolver();break;
     case 'stop':stop();strategy();break;
     case 'quizMode':quizMode=n;newQuiz();trainer();break;
@@ -343,10 +398,12 @@ document.addEventListener('click',e=>{
 document.addEventListener('input',e=>{
   const {name,value}=e.target,g=active();
   if(name==='drillRange'){drill.range=+value;drillView();return;}
-  if(name==='search'){query=value;freqRows();return;}
+  if(name==='search'){rankFilter='';query=value;freqRows();return;}
   if(name==='threshold'){threshold=+value;historyStats();return;}
-  if(['bet','pot','iterations'].includes(name))g[name]=+value;
-  else if(/^[sp][012]$/.test(name))g[name[0]==='s'?'stacks':'prizes'][+name[1]]=+value;
+  if(name==='players'){resizeField(g,+value);review=null;applyChanges();return;}
+  if(['bet','pot','iterations','rake','cap'].includes(name))g[name]=+value;
+  else if(/^b[01]$/.test(name))g.extraBets[+name[1]]=+value;
+  else if(/^[sp][0-9]$/.test(name))g[name[0]==='s'?'stacks':'prizes'][+name[1]]=+value;
   else return;
   review=null;$('.replay')?.remove();
   if(page==='solver'){stop();strategy();}else refresh();

@@ -126,41 +126,59 @@ function mathFactory() {
       hist:hist.map(x=>x/n),next:next.map(([x,count])=>count?x/count:null),
       count:hands.length,sim:!board.length};
   }
-  // ICM for three players. Third player is out of this pot but still in the tournament.
-  function icm(stacks,prizes) {
-    const total=stacks.reduce((a,b)=>a+b);
-    return stacks.map((s,i)=>{
-      let first=s/total, second=0;
-      for(let j=0;j<3;j++) if(i!==j && stacks[j]<total)
-        second+=stacks[j]/total*s/(total-stacks[j]);
-      return first*prizes[0]+second*prizes[1]+(1-first-second)*prizes[2];
-    });
+  // Probability DP on the subset of players still to place. A player with
+  // no chips after an all-in gets the final remaining place.
+  function icm(stacks,prizes){
+    const n=stacks.length;
+    if(n<2 || n>10 || prizes.length!==n)throw Error("Укажите от 2 до 10 стеков и столько же мест.");
+    const remaining = 1 << n;
+    const prob=new Float64Array(remaining),ev=Array(n).fill(0);
+    prob[remaining-1]=1;
+    for(let mask=remaining-1;mask>0;mask--){
+      if(!prob[mask])continue;
+      let total=0,left=0;
+      for(let i=0;i<n;i++)if(mask&(1<<i)){total+=stacks[i];left++;}
+      for(let i=0;i<n;i++)if(mask&(1<<i)){
+        const chance=prob[mask]*(total?stacks[i]/total:1/left);
+        ev[i]+=chance*prizes[n-left];
+        prob[mask^(1<<i)]+=chance;
+      }
+    }
+    return ev;
   }
-  function payoffs({pot:p,bet:b,mtt,stacks,prizes}){
+  function payoffs({pot:p,bet:b,mtt,stacks,prizes,rake=0,cap=0}){
     if(!(p>0 && b>0 && p<=1e6 && b<=1e6)) throw Error("Банк и ставка должны быть больше 0 и не выше 1 000 000 BB.");
     if(mtt){
+      if(stacks.length<2||stacks.length>10||stacks.length!==prizes.length)
+        throw Error("Нужны стеки и выплаты для 2–10 игроков.");
       if(!stacks.every(x=>x>0&&x<=1e6)||Math.min(stacks[0],stacks[1])<b)
         throw Error("Проверьте стеки. Ставка не может превышать меньший из двух активных стеков.");
-      if(!prizes.every(x=>x>=0&&x<=1e9)||prizes[0]<prizes[1]||prizes[1]<prizes[2]||prizes[0]===prizes[2])
-        throw Error("Укажите убывающие выплаты за три места, с разницей между первым и третьим.");
+      if(!prizes.every((x,i)=>x>=0&&x<=1e9&&(!i||x<=prizes[i-1]))||prizes[0]===prizes.at(-1))
+        throw Error("Укажите выплаты по убыванию с разницей между первым и последним местом.");
+    }else if(!(rake>=0&&rake<100&&cap>=0&&cap<=1e6)){
+      throw Error("Рейк должен быть от 0 до 100% (не включая 100), а лимит — от 0 до 1 000 000 BB.");
     }
-    function utility(gain){
-      if(!mtt) return [gain,p-gain];
-      const [x,y,z]=stacks;
-      return icm([x+gain,y+(p-gain),z],prizes);
+    const fee=pot=>mtt?0:Math.min(pot*rake/100,cap||Infinity);
+    const callFee=fee(p+2*b),checkFee=fee(p);
+    function settle(a,c,share,cost){
+      if(!mtt)return [a-share*cost,c-(1-share)*cost];
+      const [x,y,...others]=stacks;
+      return icm([x+a,y+c,...others],prizes);
     }
-    return {fold:utility(0),take:utility(p),check:[utility(0),utility(p/2),utility(p)],
-      call:[utility(-b),utility(p/2),utility(p+b)]};
+    const fold=settle(0,p,0,checkFee),take=settle(p,0,1,checkFee);
+    return {fold,take,callFee,checkFee,check:[fold,settle(p/2,p/2,.5,checkFee),take],
+      call:[settle(-b,p+b,0,callFee),settle(p/2,p/2,.5,callFee),settle(p+b,-b,1,callFee)]};
   }
   function decision(config,r){
-    const {pot:p,bet:b}=config, u=payoffs(config);
+    const {pot:p,bet:b}=config,u=payoffs(config);
     const chip=r.eq*(p+2*b)-b;
-    const ev=config.mtt?r.win*u.call[2][0]+r.tie*u.call[1][0]+r.lose*u.call[0][0]-u.fold[0]:chip;
+    const ev=config.mtt?r.win*u.call[2][0]+r.tie*u.call[1][0]+r.lose*u.call[0][0]-u.fold[0]:chip-r.eq*u.callFee;
     // Equity threshold holding tie probability fixed.
     const span=u.call[2][0]-u.call[0][0];
     const threshold=(u.fold[0]-u.call[0][0]-r.tie*(u.call[1][0]-u.call[0][0]))/span+r.tie/2;
     const variance=[r.lose,r.tie,r.win].reduce((sum,prob,i)=>sum+prob*(u.call[i][0]-u.fold[0]-ev)**2,0);
-    return {chip,ev,odds:b/(p+2*b),threshold,margin:r.sim?1.96*Math.sqrt(variance/r.n):0,fold:u.fold[0]};
+    return {chip,ev,odds:b/(p+2*b),threshold,margin:r.sim?1.96*Math.sqrt(variance/r.n):0,fold:u.fold[0],
+      rake:u.callFee,outcomes:u.call.map(pay=>pay[0])};
   }
   return {ranks,suits,deck,parse,card,code,label,matrix,presets,combos,evaluate,names,analyze,icm,payoffs,decision};
 }

@@ -1,18 +1,19 @@
 // Native RiverLab CSV uses unquoted fields, ISO dates and a dot for decimals.
 function scenarioFactory(poker) {
-  const header='date,mode,hero,board,villain,pot,bet,stacks,prizes,equity,threshold,chipEV,EV';
+  const original='date,mode,hero,board,villain,pot,bet,stacks,prizes,equity,threshold,chipEV,EV';
+  const header=original.replace('equity,','rake,cap,equity,');
   function inputFields(g,time){
     return [new Date(time).toISOString(),g.mtt?'ICM':'cash',g.hero.map(poker.code).join(''),
       g.board.map(poker.code).join(''),g.exact?g.exact.map(poker.code).join(''):g.keys.join(' '),
-      g.pot,g.bet,g.mtt?g.stacks.join('/'):'',g.mtt?g.prizes.join('/'):''];
+      g.pot,g.bet,g.mtt?g.stacks.join('/'):'',g.mtt?g.prizes.join('/'):'',g.mtt?0:g.rake||0,g.mtt?0:g.cap||0];
   }
   function exportData(list){
     return [header,...list.map(({g,r,d,time})=>[...inputFields(g,time),r.eq,d.threshold,d.chip,d.ev].join(','))].join('\n');
   }
-  function parseRow(row){
+  function parseRow(row,legacy){
     const fields=row.split(',');
     const [date,mode,hero,board,villain,pot,bet,stacks,prizes]=fields;
-    if(fields.length!==13||!['ICM','cash'].includes(mode)||!Number.isFinite(Date.parse(date)))throw Error('Неверные поля');
+    if(fields.length!==(legacy?13:15)||!['ICM','cash'].includes(mode)||!Number.isFinite(Date.parse(date)))throw Error('Неверные поля');
     const number=v=>{
       if(!/^\d+(?:\.\d+)?(?:e[+-]?\d+)?$/.test(v))throw Error('Неверное число');
       return Number(v);
@@ -23,20 +24,20 @@ function scenarioFactory(poker) {
     const keys=exact?poker.matrix:[...new Set(villain.trim().split(/\s+/))];
     if(keys.some(k=>!poker.matrix.includes(k)))throw Error('Неверный диапазон');
     const mtt=mode==='ICM';
-    const g={hero:poker.parse(hero),board:poker.parse(board),exact,keys,mtt,pot:number(pot),bet:number(bet),
+    const g={hero:poker.parse(hero),board:poker.parse(board),exact,keys,mtt,rake:legacy?0:number(fields[9]),cap:legacy?0:number(fields[10]),pot:number(pot),bet:number(bet),
       stacks:mtt?stacks.split('/').map(number):[20,32,8],prizes:mtt?prizes.split('/').map(number):[500,300,200]};
-    if(g.stacks.length!==3||g.prizes.length!==3)throw Error('Нужны три стека и три выплаты');
     poker.payoffs(g);
     return {g,time:Date.parse(date)};
   }
   function parseFile(text,known,progress=()=>{}){
     const lines=text.replace(/^\uFEFF/,'').trim().split(/\r?\n/);
-    if(lines.shift()!==header)throw Error('Нужен CSV из раздела «История» RiverLab.');
+    const columns=lines.shift(),legacy=columns===original;
+    if(!legacy&&columns!==header)throw Error('Нужен CSV из раздела «История» RiverLab.');
     const fresh=[],errors={},seen=new Set(known);
     let duplicates=0;
     for(let i=0;i<lines.length;i++){
       try{
-        const {g,time}=parseRow(lines[i]);
+        const {g,time}=parseRow(lines[i],legacy);
         const id=inputFields(g,time).join(',');
         if(seen.has(id))duplicates++;
         else{
@@ -52,7 +53,7 @@ function scenarioFactory(poker) {
   function split(items){
     const ordered=[...items].sort((a,b)=>a.time-b.time);
     // Keep repeat saves of the exact same scenario in the same partition.
-    const key=g=>JSON.stringify([g.mtt,[...g.hero].sort(),g.board,g.exact?[...g.exact].sort():[...g.keys].sort(),g.pot,g.bet,g.mtt&&g.stacks,g.mtt&&g.prizes]);
+    const key=g=>JSON.stringify([g.mtt,[...g.hero].sort(),g.board,g.exact?[...g.exact].sort():[...g.keys].sort(),g.pot,g.bet,g.mtt&&g.stacks,g.mtt&&g.prizes,g.mtt?0:g.rake||0,g.mtt?0:g.cap||0]);
     const cases=new Map();
     for(const item of ordered){
       const k=key(item.g);

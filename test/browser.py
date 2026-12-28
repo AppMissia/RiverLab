@@ -81,7 +81,7 @@ with sync_playwright() as pw:
     page.wait_for_selector("table")
     assert "75,0%" in page.locator("#strategy").inner_text()
     click("side:1")
-    assert page.locator("tbody tr").count() == 6
+    assert page.locator("#rows tbody tr").count() == 6
     check_size()
     click("mode:1")
     click("run")
@@ -150,4 +150,29 @@ with sync_playwright() as pw:
     assert page.locator(".record").count()==2
     assert not errors, errors
     print("Imports, statistics and holdout checks passed")
+    nav("analysis")
+    click("mode:0")
+    page.locator("details.rake summary").click()
+    page.locator("[name=rake]").fill("5")
+    page.locator("[name=cap]").fill("1")
+    assert "Порог с рейком" in page.locator("#decision").inner_text()
+    click("mode:1")
+    page.locator("[name=players]").select_option("10")
+    assert page.locator(".triple input").count()==20
+    assert "Премия за риск" in page.locator("#decision").inner_text()
+    check_size()
+    nav("solver")
+    click("mode:0")
+    click("presetBets:0")
+    click("run")
+    page.locator("#heat button").first.wait_for()
+    assert page.locator("#heat button").count()==169
+    page.locator('.branchBar [data-act="branch:2"]').click()
+    click("rank:AA")
+    assert page.locator("#rows tbody tr").count()==6
+    check_size()
+    with page.expect_download() as solver_download:
+        click("solverCsv")
+    assert "deltaEV" in solver_download.value.path().read_text()
+    assert not errors,errors
     browser.close()
