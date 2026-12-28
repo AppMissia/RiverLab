@@ -129,3 +129,31 @@
   .scanLayout button{font-size:12px;padding:7px}
   .scanLayout .between{flex-wrap:wrap}
 }
+
+.pkoForm,.pkoSwitch{margin-top:18px}
+.pkoForm{border-top:1px solid var(--line);padding-top:16px}
+.pkoForm>label{display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600}
+.pkoForm input[type=checkbox]{accent-color:var(--green);width:17px;height:17px}
+.pkoForm .triple{grid-template-columns:repeat(auto-fit,minmax(108px,1fr))}
+.pkoForm p,.pkoPercent p,.pkoBreakdown p{font-size:13px}
+.pkoPercent{display:grid;grid-template-columns:126px 1fr;gap:16px;align-items:center;margin:12px 0}
+.pkoBreakdown{padding:15px;margin:14px 0;border-radius:12px;background:#14181f;border:1px solid var(--line);font-size:13px}
+.pkoBreakdown h3{margin:0;font-size:15px;color:var(--ink)}
+.pkoBreakdown>.between{margin:6px 0;flex-wrap:wrap;gap:4px 10px}
+.pkoBreakdown .between>b{color:var(--ink)}
+.pkoBreakdown .between>b.good{color:var(--green)}
+.pkoBreakdown details{margin:12px 0 0;padding:10px 0 0;border-top:1px solid var(--line)}
+.pkoLine{margin:11px 0;display:flex;justify-content:space-between;flex-wrap:wrap;gap:5px}
+.pkoLine div{flex-basis:100%;background:#2a303a;position:relative;height:6px;border-radius:8px}
+.pkoLine i{position:absolute;top:0;height:100%;border-radius:8px}
+.pkoLine div:before{content:"";position:absolute;left:50%;width:1px;height:12px;top:-3px;background:#858fa5}
+.pkoSwitch .segments{display:flex;flex-wrap:wrap}
+.pkoSwitch button{flex:auto;padding:7px}
+@media(max-width:520px){
+ .pkoPercent{grid-template-columns:1fr;gap:0}
+ .pkoBreakdown{padding:10px}
+ .duelHead,.pressureLayout section>.between{flex-wrap:wrap}
+ .pkoForm>.chip{max-width:100%;white-space:normal}
+ .prizeInputs{grid-template-columns:19px repeat(3,minmax(0,1fr));gap:5px}
+ .prizeInputs input{width:100%;padding:9px 5px}
+}

@@ -735,6 +735,34 @@ kbd{font:600 12px Open,Arial,sans-serif;background:#252b34;color:#d5dae4;border:
   .scanLayout button{font-size:12px;padding:7px}
   .scanLayout .between{flex-wrap:wrap}
 }
+
+.pkoForm,.pkoSwitch{margin-top:18px}
+.pkoForm{border-top:1px solid var(--line);padding-top:16px}
+.pkoForm>label{display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600}
+.pkoForm input[type=checkbox]{accent-color:var(--green);width:17px;height:17px}
+.pkoForm .triple{grid-template-columns:repeat(auto-fit,minmax(108px,1fr))}
+.pkoForm p,.pkoPercent p,.pkoBreakdown p{font-size:13px}
+.pkoPercent{display:grid;grid-template-columns:126px 1fr;gap:16px;align-items:center;margin:12px 0}
+.pkoBreakdown{padding:15px;margin:14px 0;border-radius:12px;background:#14181f;border:1px solid var(--line);font-size:13px}
+.pkoBreakdown h3{margin:0;font-size:15px;color:var(--ink)}
+.pkoBreakdown>.between{margin:6px 0;flex-wrap:wrap;gap:4px 10px}
+.pkoBreakdown .between>b{color:var(--ink)}
+.pkoBreakdown .between>b.good{color:var(--green)}
+.pkoBreakdown details{margin:12px 0 0;padding:10px 0 0;border-top:1px solid var(--line)}
+.pkoLine{margin:11px 0;display:flex;justify-content:space-between;flex-wrap:wrap;gap:5px}
+.pkoLine div{flex-basis:100%;background:#2a303a;position:relative;height:6px;border-radius:8px}
+.pkoLine i{position:absolute;top:0;height:100%;border-radius:8px}
+.pkoLine div:before{content:"";position:absolute;left:50%;width:1px;height:12px;top:-3px;background:#858fa5}
+.pkoSwitch .segments{display:flex;flex-wrap:wrap}
+.pkoSwitch button{flex:auto;padding:7px}
+@media(max-width:520px){
+ .pkoPercent{grid-template-columns:1fr;gap:0}
+ .pkoBreakdown{padding:10px}
+ .duelHead,.pressureLayout section>.between{flex-wrap:wrap}
+ .pkoForm>.chip{max-width:100%;white-space:normal}
+ .prizeInputs{grid-template-columns:19px repeat(3,minmax(0,1fr));gap:5px}
+ .prizeInputs input{width:100%;padding:9px 5px}
+}
 </style>
 <!--
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
@@ -979,7 +1007,7 @@ Open Sans subset for RiverLab, Latin and Cyrillic glyphs only.
 <nav></nav><button id="help" class="flat"></button>
 </div></header>
 <main class="wrap"></main>
-<footer class="wrap"><span>RiverLab 0.8.0 · NL Hold’em</span><span>Расчёты выполняются на вашем устройстве</span></footer>
+<footer class="wrap"><span>RiverLab 0.9.0 · NL Hold’em</span><span>Расчёты выполняются на вашем устройстве</span></footer>
 <dialog id="modal"></dialog>
 <dialog id="photoViewer"></dialog>
 <div id="toast" role="status"></div>
@@ -1154,18 +1182,54 @@ function mathFactory() {
     return {fold,take,callFee,checkFee,check:[fold,settle(p/2,p/2,.5,checkFee),take],
       call:[settle(-b,p+b,0,callFee),settle(p/2,p/2,.5,callFee),settle(p+b,-b,1,callFee)]};
   }
+  // Distribute the remaining bounty pool by chip share. The winner of the
+  // tournament also keeps their own bounty. Immediate payouts leave the pool.
+  function bountyValue({bounties,cashShare},stacks,winner=-1,loser=-1){
+    if(!Array.isArray(bounties)||bounties.length!==stacks.length||
+        !bounties.every(b=>Number.isFinite(b)&&b>=0&&b<=1e9))
+      throw Error('Укажите полную награду каждого игрока от 0 до 1 млрд $.');
+    if(!Number.isFinite(cashShare)||cashShare<0||cashShare>100)
+      throw Error('Доля немедленной выплаты должна быть от 0 до 100%.');
+    const pool=bounties.reduce((s,x)=>s+x,0);
+    const chips=stacks.reduce((s,x)=>s+x,0);
+    const eliminated=loser>=0&&stacks[loser]===0;
+    const award=eliminated?bounties[loser]:0;
+    const paid=award*cashShare/100;
+    const future=stacks.map(x=>(pool-paid)*(x/chips));
+    const values=future.map((x,i)=>x+(i===winner?paid:0));
+    return {paid,added:award-paid,eliminated,future,values};
+  }
+  function pkoDecision(g,r,u){
+    const [x,y,...rest]=g.stacks,{pot:p,bet:b}=g;
+    const fold=bountyValue(g,[x,y+p,...rest]);
+    const loss=bountyValue(g,[x-b,y+p+b,...rest],1,0);
+    const tie=bountyValue(g,[x+p/2,y+p/2,...rest]);
+    const win=bountyValue(g,[x+p+b,y-b,...rest],0,1);
+    const weights=[r.lose,r.tie,r.win];
+    const expected=deltas=>deltas.reduce((s,x,i)=>s+weights[i]*x,0);
+    const baseEV=expected(u.call.map(v=>v[0]-u.fold[0]));
+    const futureEV=expected([loss,tie,win].map(v=>v.future[0]-fold.future[0]));
+    const cashEV=r.win*win.paid;
+    const foldTotal=u.fold[0]+fold.values[0];
+    const totals=[loss,tie,win].map((v,i)=>u.call[i][0]+v.values[0]);
+    return {baseEV,futureEV,cashEV,foldTotal,totals,cash:win.paid,added:win.added,
+      knockOut:win.eliminated,knockOutChance:win.eliminated?r.win:0,exitChance:loss.eliminated?r.lose:0};
+  }
   function decision(config,r){
     const {pot:p,bet:b}=config,u=payoffs(config);
     const chip=r.eq*(p+2*b)-b;
-    const ev=config.mtt?r.win*u.call[2][0]+r.tie*u.call[1][0]+r.lose*u.call[0][0]-u.fold[0]:chip-r.eq*u.callFee;
+    const pko=config.mtt&&config.pko?pkoDecision(config,r,u):null;
+    const outcomes=pko?pko.totals:u.call.map(pay=>pay[0]);
+    const fold=pko?pko.foldTotal:u.fold[0];
+    const ev=config.mtt?r.win*outcomes[2]+r.tie*outcomes[1]+r.lose*outcomes[0]-fold:chip-r.eq*u.callFee;
     // Equity threshold holding tie probability fixed.
-    const span=u.call[2][0]-u.call[0][0];
-    const threshold=(u.fold[0]-u.call[0][0]-r.tie*(u.call[1][0]-u.call[0][0]))/span+r.tie/2;
-    const variance=[r.lose,r.tie,r.win].reduce((sum,prob,i)=>sum+prob*(u.call[i][0]-u.fold[0]-ev)**2,0);
-    return {chip,ev,odds:b/(p+2*b),threshold,margin:r.sim?1.96*Math.sqrt(variance/r.n):0,fold:u.fold[0],
-      rake:u.callFee,outcomes:u.call.map(pay=>pay[0])};
+    const span=outcomes[2]-outcomes[0];
+    const threshold=(fold-outcomes[0]-r.tie*(outcomes[1]-outcomes[0]))/span+r.tie/2;
+    const variance=[r.lose,r.tie,r.win].reduce((sum,prob,i)=>sum+prob*(outcomes[i]-fold-ev)**2,0);
+    return {chip,ev,odds:b/(p+2*b),threshold,margin:r.sim?1.96*Math.sqrt(variance/r.n):0,fold,
+      rake:u.callFee,outcomes,...(pko?{pko}:{})};
   }
-  return {ranks,suits,deck,parse,card,code,label,matrix,presets,combos,evaluate,names,analyze,icm,payoffs,decision};
+  return {ranks,suits,deck,parse,card,code,label,matrix,presets,combos,evaluate,names,analyze,icm,payoffs,decision,bountyValue};
 }
 const Poker=mathFactory();
 if(typeof module!=="undefined")module.exports=Poker;
@@ -1642,18 +1706,24 @@ if(typeof module!=='undefined')module.exports=recordsFactory;
 function scenarioFactory(poker) {
   const original='date,mode,hero,board,villain,pot,bet,stacks,prizes,equity,threshold,chipEV,EV';
   const header=original.replace('equity,','rake,cap,equity,');
+  const extended=header.replace('equity,','cashShare,bounties,equity,');
   function inputFields(g,time){
-    return [new Date(time).toISOString(),g.mtt?'ICM':'cash',g.hero.map(poker.code).join(''),
+    return [new Date(time).toISOString(),g.mtt?g.pko?'PKO':'ICM':'cash',g.hero.map(poker.code).join(''),
       g.board.map(poker.code).join(''),g.exact?g.exact.map(poker.code).join(''):g.keys.join(' '),
-      g.pot,g.bet,g.mtt?g.stacks.join('/'):'',g.mtt?g.prizes.join('/'):'',g.mtt?0:g.rake||0,g.mtt?0:g.cap||0];
+      g.pot,g.bet,g.mtt?g.stacks.join('/'):'',g.mtt?g.prizes.join('/'):'',g.mtt?0:g.rake||0,g.mtt?0:g.cap||0,...(g.mtt&&g.pko?[g.cashShare,g.bounties.join('/')]:[])];
   }
   function exportData(list){
-    return [header,...list.map(({g,r,d,time})=>[...inputFields(g,time),r.eq,d.threshold,d.chip,d.ev].join(','))].join('\n');
+    const pko=list.some(({g})=>g.mtt&&g.pko);
+    return [pko?extended:header,...list.map(({g,r,d,time})=>{
+      const inputs=inputFields(g,time);
+      if(pko&&!(g.mtt&&g.pko))inputs.push('','');
+      return [...inputs,r.eq,d.threshold,d.chip,d.ev].join(',');
+    })].join('\n');
   }
-  function parseRow(row,legacy){
+  function parseRow(row,legacy,withPKO){
     const fields=row.split(',');
     const [date,mode,hero,board,villain,pot,bet,stacks,prizes]=fields;
-    if(fields.length!==(legacy?13:15)||!['ICM','cash'].includes(mode)||!Number.isFinite(Date.parse(date)))throw Error('Неверные поля');
+    if(fields.length!==(legacy?13:withPKO?17:15)||!['ICM','cash','PKO'].includes(mode)||(mode==='PKO'&&!withPKO)||!Number.isFinite(Date.parse(date)))throw Error('Неверные поля');
     const number=v=>{
       if(!/^\d+(?:\.\d+)?(?:e[+-]?\d+)?$/.test(v))throw Error('Неверное число');
       return Number(v);
@@ -1663,21 +1733,25 @@ function scenarioFactory(poker) {
     const exact=validCards(villain)&&villain.length===4?poker.parse(villain):null;
     const keys=exact?poker.matrix:[...new Set(villain.trim().split(/\s+/))];
     if(keys.some(k=>!poker.matrix.includes(k)))throw Error('Неверный диапазон');
-    const mtt=mode==='ICM';
+    const mtt=mode!=='cash';
     const g={hero:poker.parse(hero),board:poker.parse(board),exact,keys,mtt,rake:legacy?0:number(fields[9]),cap:legacy?0:number(fields[10]),pot:number(pot),bet:number(bet),
       stacks:mtt?stacks.split('/').map(number):[20,32,8],prizes:mtt?prizes.split('/').map(number):[500,300,200]};
+    if(mode==='PKO'){
+      Object.assign(g,{pko:true,cashShare:number(fields[11]),bounties:fields[12].split('/').map(number)});
+      poker.bountyValue(g,g.stacks);
+    }else if(withPKO&&(fields[11]||fields[12]))throw Error('Баунти требуют режима PKO');
     poker.payoffs(g);
     return {g,time:Date.parse(date)};
   }
   function parseFile(text,known,progress=()=>{}){
     const lines=text.replace(/^\uFEFF/,'').trim().split(/\r?\n/);
     const columns=lines.shift(),legacy=columns===original;
-    if(!legacy&&columns!==header)throw Error('Нужен CSV из раздела «История» RiverLab.');
+    if(!legacy&&columns!==header&&columns!==extended)throw Error('Нужен CSV из раздела «История» RiverLab.');
     const fresh=[],errors={},seen=new Set(known);
     let duplicates=0;
     for(let i=0;i<lines.length;i++){
       try{
-        const {g,time}=parseRow(lines[i],legacy);
+        const {g,time}=parseRow(lines[i],legacy,columns===extended);
         const id=inputFields(g,time).join(',');
         if(seen.has(id))duplicates++;
         else{
@@ -1693,7 +1767,7 @@ function scenarioFactory(poker) {
   function split(items){
     const ordered=[...items].sort((a,b)=>a.time-b.time);
     // Keep repeat saves of the exact same scenario in the same partition.
-    const key=g=>JSON.stringify([g.mtt,[...g.hero].sort(),g.board,g.exact?[...g.exact].sort():[...g.keys].sort(),g.pot,g.bet,g.mtt&&g.stacks,g.mtt&&g.prizes,g.mtt?0:g.rake||0,g.mtt?0:g.cap||0]);
+    const key=g=>JSON.stringify([g.mtt,[...g.hero].sort(),g.board,g.exact?[...g.exact].sort():[...g.keys].sort(),g.pot,g.bet,g.mtt&&g.stacks,g.mtt&&g.prizes,g.mtt?0:g.rake||0,g.mtt?0:g.cap||0,g.mtt&&g.pko?[g.cashShare,g.bounties]:null]);
     const cases=new Map();
     for(const item of ordered){
       const k=key(item.g);
@@ -1772,6 +1846,32 @@ function cardRow(cards,n,act,back=false){
   }).join('')}</div>`;
 }
 const field=(label,name,value,suffix='BB')=>`<label>${label}<span class="field"><input type="number" min="0" step="any" inputmode="decimal" name="${name}" value="${value}"><b>${suffix}</b></span></label>`;
+function bountyInputs(g){
+  if(!g.mtt)return '';
+  return `<div class="pkoForm"><label><input type="checkbox" name="pko" ${g.pko?'checked':''}>Прогрессивные нокауты · PKO</label>
+    ${g.pko?`<p>Введите полное баунти каждого игрока, включая свою награду. Призы за места указывайте отдельно.</p>
+    <div class="triple">${g.bounties.map((b,i)=>field(['Ваше баунти','Соперник'][i]||'Игрок '+(i+1),'head'+i,b,'$')).join('')}</div>
+    <div class="pkoPercent">${field('Выплата сразу','cashShare',g.cashShare,'%')}
+    <p>Остаток увеличивает награду за победителя раздачи. Чемпион получает собственное баунти.</p></div>
+    ${btn('Уравнять ставку с меньшим стеком','effectiveBet','','chip')}`:''}</div>`;
+}
+function bountyBreakdown(g,d){
+  const k=d.pko;
+  if(!k)return '';
+  const cashOnly=k.baseEV+k.cashEV;
+  const rows=[['Только призы ICM',k.baseEV],['С выплатой за выбивание',cashOnly],['С будущими баунти',d.ev]];
+  const scale=Math.max(...rows.map(x=>Math.abs(x[1])),.001);
+  return `<div class="pkoBreakdown"><div class="between"><h3>Как баунти меняют EV колла</h3><span class="badge">PKO</span></div>
+  ${rows.map(([label,v])=>`<div class="pkoLine"><span>${label}</span><b class="${valueClass(v)}">${signed(v)} $</b>
+   <div><i style="width:${50*Math.abs(v)/scale}%;${v<0?'right':'left'}:50%;background:${v<0?'#f57884':'var(--green)'}"></i></div></div>`).join('')}
+  <p>${k.knockOut?`При победе вы получаете <b>${num(k.cash,2)} $</b> сразу. ${g.stacks.length===2?'Как чемпион вы также получаете свою награду с прибавкой':'Прибавка к вашему баунти составит'} ${num(k.added,2)} $.`:'Соперник сохранит фишки при поражении. Немедленной выплаты нет.'}</p>
+  <div class="between"><span>Шанс выбить соперника</span><b>${pct(k.knockOutChance)}</b></div>
+  <div class="between"><span>Риск вылета при колле</span><b>${pct(k.exitChance)}</b></div>
+  <details><summary>Из чего складывается оценка</summary>
+    <p>Ожидаемая выплата за выбивание ${signed(k.cashEV)} $. Изменение ценности будущих баунти относительно фолда ${signed(k.futureEV)} $.</p>
+    <p>После каждого исхода остаток фонда баунти оценивается пропорционально фишкам. Это приближение. Конкретные будущие столкновения и сила игроков не моделируются. При дележе никто не вылетает.</p>
+  </details></div>`;
+}
 function stakes(g,sol=false){
   const extras=g.extraBets||[];
   const sizes=sol?`<div class="betOptions">
@@ -1779,7 +1879,7 @@ function stakes(g,sol=false){
     ${extras.length?`<div class="money">${extras.map((b,i)=>field('Ставка '+(i+2),'b'+i,b)).join('')}</div>`:''}
     <div class="row">${btn('⅓ · ⅔ · банк','presetBets:0','','chip')}${btn('½ · банк · 1½','presetBets:1','','chip')}</div>
   </div>`:'';
-  return `<div class="money">${field('Банк до ставки','pot',g.pot)}${field(sol?extras.length?'Ставка 1':'Ваша ставка':'Ставка соперника','bet',g.bet)}</div>${sizes}${tableRules(g)}`;
+  return `<div class="money">${field('Банк до ставки','pot',g.pot)}${field(sol?extras.length?'Ставка 1':'Ваша ставка':'Ставка соперника','bet',g.bet)}</div>${sizes}${tableRules(g)}${sol?'':bountyInputs(g)}`;
 }
 function tableRules(g){
   return g.mtt?`<div class="mtt">
@@ -1794,6 +1894,7 @@ function tableRules(g){
 
 }
 function resizeField(g,n){
+  if(g.bounties)g.bounties=Array.from({length:n},(_,i)=>g.bounties[i]??0);
   g.stacks=g.stacks.slice(0,n);g.prizes=g.prizes.slice(0,n);
   while(g.stacks.length<n){g.stacks.push(15);g.prizes.push(0);}
 }
@@ -1824,7 +1925,7 @@ const tips={
  photos:['Скриншоты и Flow','Сделайте снимок выделенной области (Win + Shift + S) и вставьте его в окно (Ctrl + V). Для разбора укажите карты и суммы вручную. Снимки хранятся локально и не попадают в CSV. Пока открыт PokerStars, закройте полный анализатор. Для заметок предусмотрено отдельное приложение Flow.'],
  eq:['Эквити и диапазоны','Эквити — средняя доля банка при вскрытии. Против одного игрока это вероятность победы плюс половина вероятности дележа. Каждая доступная комбинация соперника в выбранном диапазоне равновероятна. Карты на руках и на столе исключаются. Нажмите на рубашки, чтобы задать конкретную руку.'],
  ev:['Цена колла','Банк P указан до ставки B. После колла в банке P + 2B. Шансы банка равны B / (P + 2B). EV колла в больших блайндах (BB) равняется эквити × (P + 2B) − B. Фолд имеет EV 0 относительно текущего решения. Если в банке 10 BB и соперник ставит 5 BB, нужно 5 / 20 = 25% эквити. При рейке из итогового банка вычитается комиссия с учётом лимита. Ставка, которую не уравняли, в комиссию не входит. Рейзы и последующие ставки исключены.'],
- icm:['Турниры и ICM','Модель ICM переводит стеки в ожидаемые выплаты. Шанс первого места равен доле фишек. Для каждого следующего места учитываются все возможные наборы победителей и оставшиеся фишки. Поддерживается от 2 до 10 стеков. Для каждого исхода вычисляем выплату и сравниваем с фолдом. Порог эквити учитывает текущую вероятность дележа. В турнире возможен прибыльный по фишкам, но убыточный по деньгам колл. Баунти и разница в уровне игры не учтены.'],
+ icm:['Турниры и ICM','Модель ICM переводит стеки в ожидаемые выплаты. Шанс первого места равен доле фишек. Для каждого следующего места учитываются все возможные наборы победителей и оставшиеся фишки. Поддерживается от 2 до 10 стеков. Для каждого исхода вычисляем выплату и сравниваем с фолдом. Порог эквити учитывает текущую вероятность дележа. В турнире возможен прибыльный по фишкам, но убыточный по деньгам колл. Режим PKO в анализе раздачи отдельно учитывает выплаты за выбивание и оценивает будущие баунти по доле фишек. Разница в уровне игры не учитывается.'],
  solver:['Как работает солвер','На ривере можно задать до трёх размеров ставки. В режиме двух улиц доступен один размер на каждой. Соперник начинает каждую улицу с чека. Вы в позиции (IP) выбираете чек или одну из заданных ставок. Соперник (OOP) отвечает фолдом или коллом. В отдельном режиме ривера можно включить чек-рейз одного размера и задать ответ части диапазона. Алгоритм минимизации сожаления (CFR с отсечением отрицательных значений) уточняет стратегии обеих сторон и усредняет их с линейными весами. Сумма выгод от лучших односторонних отклонений показывает остаточную ошибку равновесия в этой модели. Для ICM и зависящего от ставки рейка игра не имеет постоянной суммы, сходимость не гарантирована.'],
  push:['Пуш или фолд','Когда до малого блайнда все сбросили карты, в банке остаются блайнды 0,5 и 1 BB и возможные анте. Введите стеки после обязательных взносов. Если большой блайнд короче, учитывается только сумма, которую он может уравнять. Вероятность колла вычисляется по вашему диапазону BB с поправкой на блокеры. При фолде BB рейк равен нулю. Матрица сравнивает два действия при фиксированном диапазоне ответа. Лимпы и меньшие рейзы здесь не рассматриваются.'],
  ranges:['Свои диапазоны','Создайте диапазон в разделе «Тренажёр → Диапазоны» или сохраните его прямо из окна выбора рук. Результат пуша можно сохранить одной кнопкой. В группу попадут руки с оценкой EV выше погрешности. Для проверки памяти нажмите «Тренировка» напротив названия.'],
@@ -3607,24 +3708,34 @@ if(typeof module!=='undefined')module.exports=fieldEquity;
 
 // Heads-up stack collisions at a final table before any forced money.
 // Compare the starting prize equity with all-in wins and losses at even odds.
-function icmPressure({stacks,prizes,bounties},P){
+function icmPressure(g,P){
+  const {stacks,prizes,bounties,pko}=g;
   P.payoffs({pot:1,bet:Math.min(...stacks),stacks,prizes,mtt:true});
   if(bounties.length!==stacks.length||!bounties.every(x=>Number.isFinite(x)&&x>=0&&x<=1e9))
     throw Error('Проверьте награды за выбивание.');
   const initial=P.icm(stacks,prizes);
+  const current=pko?P.bountyValue(g,stacks).values:stacks.map(()=>0);
   const matrix=stacks.map(()=>stacks.map(()=>null));
   function cell(i,j,w,l){
-    const gain=w-initial[i],loss=initial[i]-l;
-    const cash=stacks[i]>=stacks[j]?bounties[j]:0;
+    const gain=w.prize[i]-initial[i],loss=initial[i]-l.prize[i];
+    const cash=stacks[i]>=stacks[j]?(pko?w.bounty.paid:bounties[j]):0;
     const threshold=loss/(gain+loss);
-    return {risk:Math.min(stacks[i],stacks[j]),gain,loss,cash,
-      factor:gain>1e-9?loss/gain:null,threshold,withKO:loss/(gain+loss+cash)};
+    const before=initial[i]+current[i];
+    const win=w.prize[i]+(pko?w.bounty.values[i]:cash);
+    const lose=l.prize[i]+(pko?l.bounty.values[i]:0);
+    return {risk:Math.min(stacks[i],stacks[j]),gain,loss,cash,before,win,lose,
+      added:pko?w.bounty.added:0,immediate:loss/(gain+loss+cash),
+      factor:gain>1e-9?loss/gain:null,threshold,withKO:(before-lose)/(win-lose)};
   }
   for(let i=0;i<stacks.length;i++)for(let j=0;j<i;j++){
     const risk=Math.min(stacks[i],stacks[j]);
-    const outcome=sign=>P.icm(stacks.map((s,k)=>s+(k===i?sign:k===j?-sign:0)*risk),prizes);
-    const w=outcome(1),l=outcome(-1);
-    matrix[i][j]=cell(i,j,w[i],l[i]);matrix[j][i]=cell(j,i,l[j],w[j]);
+    const outcome=(winner,loser)=>{
+      const end=stacks.slice();
+      end[winner]+=risk;end[loser]-=risk;
+      return {prize:P.icm(end,prizes),bounty:pko?P.bountyValue(g,end,winner,loser):null};
+    };
+    const w=outcome(i,j),l=outcome(j,i);
+    matrix[i][j]=cell(i,j,w,l);matrix[j][i]=cell(j,i,l,w);
   }
   return {initial,matrix};
 }
@@ -3858,16 +3969,19 @@ function fieldAction(key,v){
 }
 function fieldViewAfterChange(){resetField();fieldView();}
 
-const prizeGame={stacks:[40,25,15,8],prizes:[500,300,200,0],bounties:[0,0,0,0]};
+const prizeGame={stacks:[40,25,15,8],prizes:[500,300,200,0],bounties:[0,0,0,0],alternate:[0,0,0,0],pko:false,cashShare:50};
 let duel=[1,0];
 function pressureView(){
   const g=prizeGame;
   main.innerHTML=top('Риск ICM',btn('Из турнира в анализе','riskCopy','analysis'))+studioTabs()+`<div class="pressureLayout">
     <section><div class="between">${heading('Финальный стол','cards')}<label>Игроков <select name="riskCount">${bookOptions([2,3,4,5,6,7,8,9,10],g.stacks.length)}</select></label></div>
-    <p>Стеки до обязательных ставок. Призы по местам, стек и награда по игрокам. Укажите только немедленную выплату за выбивание.</p>
+    <div class="pkoSwitch">${segments(['Фиксированная выплата','PKO'],+g.pko,'riskFormat')}</div>
+    <p>Стеки до обязательных ставок. Призы по местам, стек и награда по игрокам. ${g.pko?'Введите полные баунти, включая свою награду.':'Укажите только немедленную выплату за выбивание.'}</p>
+    ${g.pko?`<div class="pkoPercent">${field('Выплата сразу','riskShare',g.cashShare,'%')}<p>Остаток прибавляется к награде за победителя раздачи.</p></div>`:''}
     <div class="prizeInputs"><b>№</b><b>Стек, BB</b><b>Приз, $</b><b>Баунти, $</b>
     ${g.stacks.map((x,i)=>`<strong>${i+1}</strong>${['stacks','prizes','bounties'].map((key,j)=>`<input type="number" inputmode="decimal" min="0" step="any" name="risk_${key}_${i}" aria-label="${['Стек','Приз','Баунти'][j]} ${i+1}" value="${g[key][i]}">`).join('')}`).join('')}</div>
-    <p>Модель сравнивает пас с равным по фишкам риском двух игроков без мёртвых денег и ничьих. Один из них ставит весь меньший стек. Будущий рост баунти и изменение блайндов не учитываются.</p>
+    <p>Модель сравнивает пас с равным по фишкам риском двух игроков без мёртвых денег и ничьих. Один из них ставит весь меньший стек. ${g.pko?'Будущие награды оцениваются по доле фишек. Чемпион забирает и свою награду.':'Рост наград не учитывается.'}</p>
+    ${btn('Скачать матрицу CSV','riskCsv','download','full')}
     </section><section id="riskResult"></section></div>`;
   drawPressure();
 }
@@ -3875,14 +3989,18 @@ function drawPressure(){
   const box=$('#riskResult');
   let data;
   try{data=icmPressure(prizeGame,P);}catch(e){box.innerHTML=heading('Проверьте данные','info')+'<p>'+escaped(e.message)+'</p>';return;}
-  const [i,j]=duel,x=data.matrix[i][j],u=data.initial[i];
+  const [i,j]=duel,x=data.matrix[i][j],u=x.before;
   box.innerHTML=heading('Эквити для безубыточного олл-ина','grid')+`<p>Строка — ваш номер, столбец — соперник. Выберите пару, чтобы увидеть расчёт. В ячейках уже учтены введённые баунти.</p>
     <div class="overflow"><table class="riskTable"><thead><tr><th>№</th>${data.matrix.map((_,k)=>`<th>${k+1}</th>`).join('')}</tr></thead><tbody>
     ${data.matrix.map((row,a)=>`<tr><th>${a+1}</th>${row.map((y,b)=>`<td>${!y?'—':`<button data-act="duel:${a}-${b}" class="${a===i&&b===j?'chosenPair':''}" style="background:hsla(${Math.max(0,Math.min(161,160-580*(y.withKO-.5)))},46%,35%,.65)">${pct(y.withKO)}</button>`} </td>`).join('')}</tr>`).join('')}</tbody></table></div>
     <div class="between duelHead"><h2>Игрок ${i+1} против № ${j+1}</h2><span class="badge">Риск ${num(x.risk,1)} BB</span></div>
     <div class="postStats"><div>Порог ICM<b>${pct(x.threshold)}</b></div><div>С баунти<b>${pct(x.withKO)}</b></div><div>Премия ICM<b>${signed((x.threshold-.5)*100,1)} п. п.</b></div><div>Баббл-фактор<b>${x.factor===null?'∞':num(x.factor,2)}</b></div></div>
-    <div class="duelBars">${[['Сейчас',u],['Победа',u+x.gain+x.cash],['Поражение',Math.max(0,u-x.loss)]].map(([label,value],k)=>`<div>${label}<div class="meter"><i style="width:${100*value/(u+x.gain+x.cash)}%;background:${[colors[1],colors[0],'#f57884'][k]}"></i></div><b>${num(value,2)} $</b></div>`).join('')}</div>
-    <p>${x.cash?'Победа приносит дополнительно '+num(x.cash,2)+' $ за выбивание. ':''}Баббл-фактор — отношение потери к выигрышу в призовых ICM без баунти. Премия сравнивает порог ICM с 50% по фишкам.</p>`;
+    <div class="duelBars">${[['Сейчас',u],['Победа',x.win],['Поражение',x.lose]].map(([label,value],k)=>`<div>${label}<div class="meter"><i style="width:${100*value/x.win}%;background:${[colors[1],colors[0],'#f57884'][k]}"></i></div><b>${num(value,2)} $</b></div>`).join('')}</div>
+    ${prizeGame.pko?`<div class="pkoBreakdown"><div class="between"><b>Немедленная выплата</b><b>${num(x.cash,2)} $</b></div>
+      <div class="between"><span>Рост вашего баунти</span><b>${num(x.added,2)} $</b></div>
+      <div class="between"><span>Порог только с выплатой</span><b>${pct(x.immediate)}</b></div>
+      <div class="between"><span>Порог с будущими баунти</span><b class="good">${pct(x.withKO)}</b></div></div>`:''}
+    <p>${x.cash&&!prizeGame.pko?'Победа приносит дополнительно '+num(x.cash,2)+' $ за выбивание. ':''}Баббл-фактор — отношение потери к выигрышу в призовых ICM без баунти. Премия сравнивает порог ICM с 50% по фишкам.</p>`;
 }
 const varianceGame={capital:3000,horizon:500,rate:3,sd:85,source:0};
 function varianceView(){
@@ -3921,9 +4039,27 @@ function varianceReport(){
 function studioAction(key,v){
   if(key.startsWith('field')){fieldAction(key,v);return true;}
   switch(key){
+    case 'riskFormat':{
+      const g=prizeGame;
+      if(g.pko!==!!+v){
+        [g.bounties,g.alternate]=[g.alternate,g.bounties];
+        g.pko=!!+v;pressureView();
+      }
+      break;
+    }
+    case 'riskCsv':{
+      let data;
+      try{data=icmPressure(prizeGame,P);}catch(e){notify(e.message);break;}
+      const rows=['mode,player,opponent,risk_bb,icm_threshold,instant_threshold,total_threshold,cash,growth,before,win,loss'];
+      data.matrix.forEach((row,i)=>row.forEach((x,j)=>{
+        if(x)rows.push([prizeGame.pko?'PKO':'KO',i+1,j+1,x.risk,x.threshold,x.immediate,x.withKO,x.cash,x.added,x.before,x.win,x.lose].join(','));
+      }));
+      downloadCsv('RiverLab-ICM.csv',rows.join('\n'));break;
+    }
     case 'riskCopy':
       if(!game.mtt){notify('Сначала задайте турнирные стеки и выплаты в разделе «Раздача».');break;}
-      Object.assign(prizeGame,{stacks:game.stacks.slice(),prizes:game.prizes.slice(),bounties:game.stacks.map(()=>0)});
+      Object.assign(prizeGame,{stacks:game.stacks.slice(),prizes:game.prizes.slice(),bounties:game.pko?game.bounties.slice():game.stacks.map(()=>0),
+        pko:!!game.pko,cashShare:game.pko?game.cashShare:50,alternate:game.stacks.map(()=>0)});
       duel=[0,1];pressureView();break;
     case 'duel':duel=v.split('-').map(Number);drawPressure();break;
     case 'groupFilter':
@@ -3948,10 +4084,11 @@ function studioInput(name,value){
     for(let i=+value;i<6;i++)delete fieldGame['hand'+i];
     fieldGame.seats=+value;fieldViewAfterChange();
   }else if(name==='fieldSamples'){fieldGame.samples=+value;fieldViewAfterChange();}
+  else if(name==='riskShare'){prizeGame.cashShare=value===''?NaN:+value;drawPressure();}
   else if(name==='riskCount'){
     const g=prizeGame;
     resizeField(g,+value);
-    g.bounties=Array.from({length:+value},(_,i)=>g.bounties[i]||0);
+    g.alternate=Array.from({length:+value},(_,i)=>g.alternate[i]??0);
     duel=[0,1];pressureView();
   }else if(name?.startsWith('risk_')){
     const [,k,i]=name.split('_');
@@ -4058,11 +4195,12 @@ function refresh(){
 function decisionView(g,r,d){
   const uncertain=Math.abs(d.ev)<=d.margin+1e-9;
   const title=uncertain?(r.sim?'В пределах погрешности':'Колл и фолд равноценны'):d.ev>0?'Колл выгоден':'Фолд выгоднее';
-  const note=uncertain?'Измените диапазон и сравните результаты.':`Эквити ${d.ev>0?'выше':'ниже'} порога ${g.mtt?'ICM ':''}на ${num(100*Math.abs(r.eq-d.threshold))} п. п. `;
+  const note=uncertain?'Измените диапазон и сравните результаты.':`Эквити ${d.ev>0?'выше':'ниже'} порога ${d.pko?'PKO ':g.mtt?'ICM ':''}на ${num(100*Math.abs(r.eq-d.threshold))} п. п. `;
   return `<div class="metrics"><div><span>Шансы банка ${info('ev','Расчёт шансов банка')}</span><strong>${pct(d.odds)}</strong></div>
     <div><span>EV колла ${info(g.mtt?'icm':'ev','Ожидаемый результат')}</span><strong class="${d.ev>=0?'good':'bad'}">${signed(d.ev)}${unit(g)}</strong></div></div>
-    ${g.mtt?`<p>Порог ICM <b>${pct(d.threshold)}</b> · Премия за риск ${signed(100*(d.threshold-d.odds),1)} п. п.<br>EV в фишках ${signed(d.chip)} BB<br>Выплата при фолде ${num(d.fold,2)} $ · При колле ${num(d.fold+d.ev,2)} $</p>
-    <details class="payouts"><summary>Выплаты по исходам</summary>${d.outcomes.map((x,i)=>`<div class="between"><span>${['Поражение','Делёж','Победа'][i]}</span><b>${num(x,2)} $</b></div>`).join('')}</details>`:d.rake?`<p>Комиссия с банка ${num(d.rake,2)} BB · Порог с рейком <b>${pct(d.threshold,2)}</b><br>EV без рейка ${signed(d.chip)} BB</p>`:''}
+    ${g.mtt?`<p>Порог ${d.pko?'PKO':'ICM'} <b>${pct(d.threshold)}</b> · Премия за риск ${signed(100*(d.threshold-d.odds),1)} п. п.<br>EV в фишках ${signed(d.chip)} BB<br>Оценка при фолде ${num(d.fold,2)} $ · При колле ${num(d.fold+d.ev,2)} $</p>
+    <details class="payouts"><summary>Оценки по исходам</summary>${d.outcomes.map((x,i)=>`<div class="between"><span>${['Поражение','Делёж','Победа'][i]}</span><b>${num(x,2)} $</b></div>`).join('')}</details>`:d.rake?`<p>Комиссия с банка ${num(d.rake,2)} BB · Порог с рейком <b>${pct(d.threshold,2)}</b><br>EV без рейка ${signed(d.chip)} BB</p>`:''}
+    ${bountyBreakdown(g,d)}
     <div class="call ${uncertain?'neutral':d.ev<0?'negative':''}">${icon(uncertain?'info':d.ev>0?'trend':'undo',22)}<div><b>${title}</b><p>${note}Расчёт без дальнейших ставок${d.rake?' с учётом рейка':''}.</p></div></div>
     <div class="footnote">${num(r.n,0)} ${r.sim?'симуляций · EV ± '+num(d.margin,2)+unit(g):'вариантов · Рук соперника '+num(r.count,0)} ${info('stats','Метод расчёта')}</div>`;
 }
@@ -4221,6 +4359,11 @@ function newQuiz(){
     const bet=[3,6,9,12,18][Math.floor(Math.random()*5)];
     const g={...defaults(),mtt:!!quizMode,hero:cards.slice(0,2),board:cards.slice(2),bet,
       stacks:[bet,32,5],keys:P.presets[Math.floor(Math.random()*3)].keys};
+    if(quizMode===2){
+      const bounty=[60,100,200][Math.floor(Math.random()*3)];
+      const stacks=Math.random()<.25?[bet,bet+12,5]:[bet+12,bet,5];
+      Object.assign(g,{pko:true,cashShare:50,bounties:[40,bounty,30],stacks});
+    }
     const r=P.analyze(g),d=P.decision(g,r);
     if(Math.abs(d.ev)>.01){quiz={g,r,d};break;}
   }
@@ -4230,13 +4373,14 @@ function trainer(){
   if(!quiz)newQuiz();
   const {g,r,d}=quiz;
   const done=answer!=null;
-  main.innerHTML=top('Тренажёр',trainingTabs())+`<div class="layout"><section>${segments(['Кэш','Турнир'],quizMode,'quizMode')}<div style="height:16px"></div>
+  main.innerHTML=top('Тренажёр',trainingTabs())+`<div class="layout"><section>${segments(['Кэш','Турнир','PKO'],quizMode,'quizMode')}<div style="height:16px"></div>
     <div class="between">${heading('Колл или фолд?','trainer')}<small>${street(g.board.length)}</small></div>
     <p>После колла больше нет ставок. ${g.mtt?'Цель — максимальная ожидаемая выплата.':'Цель — максимальное EV в BB.'}</p>
     <h3>Ваша рука</h3>${cardRow(g.hero,2)}
     <h3>Борд</h3>${cardRow(g.board,5)}
     <p>Банк до ставки <b>${g.pot} BB</b> · Ставка <b>${g.bet} BB</b></p>
     ${g.mtt?`<p>Стеки до ставки (вы, соперник, третий игрок) <b>${g.stacks.join(' / ')} BB</b><br>Призы <b>${g.prizes.join(' / ')} $</b>. Третий игрок сбросил карты.</p>`:''}
+    ${g.pko?`<p>Полные баунти <b>${g.bounties.join(' / ')} $</b>. Сразу выплачивается ${g.cashShare}%, будущие награды оцениваются по доле фишек.</p>`:''}
     <h3>Диапазон соперника · ${rangeName(g.keys)}</h3>
     <p>${g.keys.join(' ')}</p>
     <div class="row">${done?btn('Следующая раздача','new','next','primary')+btn('Разобрать','openQuiz','analysis'):btn('Фолд','answer:0','','full')+btn('Колл','answer:1','','primary full')}</div></section>
@@ -4244,7 +4388,7 @@ function trainer(){
     ${done?`<h3>${answer===(d.ev>0)?'Верно':'Ошибка'}. Ваш ответ — ${answer?'колл':'фолд'}.</h3>
     ${decisionView(g,r,d)}
     <p>Вы платите ${g.bet} BB за итоговый банк ${g.pot+2*g.bet} BB. Для безубыточного колла в фишках нужно ${pct(d.odds)}. Против заданных рук у вас ${pct(r.eq,2)} эквити. EV в фишках равно ${signed(d.chip)} BB.</p>
-    ${g.mtt?`<p>С учётом выплат сравните эквити с порогом ICM ${pct(d.threshold,2)}. Фолд сохраняет ожидаемую выплату ${num(d.fold,2)} $.</p>`:''}`:
+    ${g.mtt?`<p>С учётом выплат сравните эквити с порогом ${d.pko?'PKO':'ICM'} ${pct(d.threshold,2)}. Фолд сохраняет ожидаемую выплату ${num(d.fold,2)} $.</p>`:''}`:
     `<div class="emptyState">${icon('trainer',58)}<h2>Оцените свою руку</h2><p>Сравните долю банка, которую надо оплатить, со своими шансами. После ответа появится разбор.</p>${btn('Вспомнить формулу','help:ev','help')}</div>`}
     </section></div>`;
 }
@@ -4258,11 +4402,11 @@ function historyView(){
   main.innerHTML=top('История',btn('Импорт CSV','import:csv','upload')+segments(['Кэш','Турниры'],historyMode,'historyMode'))+
   (!items.length?`<section class="emptyState">${icon('save',50)}<h2>Нет сохранённых раздач</h2><p>Сохраните раздачи в анализаторе, чтобы сравнить стратегии колла на своей выборке.</p>${btn('К анализу','analyze','analysis','primary')}</section>`:
   `<section><div class="between">${heading('Проверка стратегии','analysis')}${btn('Скачать CSV','csv','download')}</div>
-  <p>Колл, если эквити превышает ${historyMode?'порог ICM':'шансы банка'} как минимум на <b id="limit"></b> п. п. В остальных случаях фолд.</p>
+  <p>Колл, если эквити превышает ${historyMode?'порог ICM или PKO':'шансы банка'} как минимум на <b id="limit"></b> п. п. В остальных случаях фолд.</p>
   <input type="range" name="threshold" aria-label="Запас эквити" min="-20" max="30" step="1" value="${threshold}"><div class="metrics" id="test"></div><div id="checkPolicy"></div>
   <p>Среднее EV решения относительно фолда по сохранённым сценариям, с одинаковым весом каждой записи. Это оценка модели, а не фактический выигрыш.</p></section>
   <section>${heading('Раздачи · '+rows.length,'history')}
-  ${rows.map(({g,d,r,time,i})=>`<div class="record"><div>${handText(g.hero)}</div><div>${handText(g.board)||'Префлоп'}</div><div>${new Date(time).toLocaleDateString('ru-RU')}<br>${g.bet} в ${g.pot} BB</div><div>Эквити ${pct(r.eq)}<br>EV ${signed(d.ev)}${unit(g)}</div><div class="row">${btn('Открыть','load:'+i)}<button aria-label="Удалить" data-act="delete:${i}" class="flat">${icon('trash')}</button></div></div>`).join('')}</section>`);
+  ${rows.map(({g,d,r,time,i})=>`<div class="record"><div>${g.mtt&&g.pko?'<small>PKO</small> ':''}${handText(g.hero)}</div><div>${handText(g.board)||'Префлоп'}</div><div>${new Date(time).toLocaleDateString('ru-RU')}<br>${g.bet} в ${g.pot} BB</div><div>Эквити ${pct(r.eq)}<br>EV ${signed(d.ev)}${unit(g)}</div><div class="row">${btn('Открыть','load:'+i)}<button aria-label="Удалить" data-act="delete:${i}" class="flat">${icon('trash')}</button></div></div>`).join('')}</section>`);
   historyStats();
 }
 function historyStats(){
@@ -4379,6 +4523,8 @@ function handle(action){
       const [first,...rest]=(n?[.5,1,1.5]:[1/3,2/3,1]).map(x=>+(g.pot*x).toFixed(4));
       g.bet=first;g.extraBets=rest;applyChanges();break;
     }
+    case 'effectiveBet':
+      review=null;game.bet=Math.min(game.stacks[0],game.stacks[1]);$('input[name=bet]').value=game.bet;refresh();break;
     case 'setBet':review=null;$('.replay')?.remove();g.bet=n;$('input[name=bet]').value=n;refresh();break;
     case 'run':runSolver();break;
     case 'stop':stop();strategy();break;
@@ -4426,7 +4572,13 @@ document.addEventListener('input',e=>{
   if(name==='search'){rankFilter='';query=value;freqRows();return;}
   if(name==='threshold'){threshold=+value;historyStats();return;}
   if(name==='players'){resizeField(g,+value);review=null;applyChanges();return;}
-  if(['bet','pot','iterations','rake','cap','riverBet','samples','raiseTo','lockCall','lockRaise'].includes(name))g[name]=+value;
+  if(name==='pko'){
+    g.pko=e.target.checked;g.cashShare??=50;g.bounties??=g.stacks.map(()=>0);
+    applyChanges();return;
+  }
+  if(name==='cashShare')g.cashShare=value===''?NaN:+value;
+  else if(/^head[0-9]$/.test(name))g.bounties[+name[4]]=value===''?NaN:+value;
+  else if(['bet','pot','iterations','rake','cap','riverBet','samples','raiseTo','lockCall','lockRaise'].includes(name))g[name]=+value;
   else if(/^b[01]$/.test(name))g.extraBets[+name[1]]=+value;
   else if(/^[sp][0-9]$/.test(name))g[name[0]==='s'?'stacks':'prizes'][+name[1]]=+value;
   else return;
@@ -4452,6 +4604,8 @@ function examples(){
     ${btn('Открыть в анализе','example:0','cards')}
     <h3>Цена вылета из турнира</h3><p>У вас A♠ 9♣. Соперник с узким диапазоном ставит весь ваш оставшийся стек. Сравните решение в турнире и в кэше для одного и того же борда.</p>
     ${btn('Открыть пример ICM','example:1','pie')}
+    <h3>Стоит ли коллировать за баунти?</h3><p>На ривере вы покрываете стек соперника с наградой 200 $. Сравните обычный ICM с PKO, затем уменьшите ставку на 1 BB.</p>
+    ${btn('Открыть пример PKO','example:3','pie')}
     <h3>Сколько нужно блефов?</h3><p>Вы ставите размер банка или делаете чек. У вас AA или 22, у соперника QQ. Запустите солвер. Сравните частоты ставки с сильной рукой и с блефом.</p>
     ${btn('Открыть в солвере','example:2','solver')}`);
 }
@@ -4464,6 +4618,7 @@ function loadExample(n){
     return;
   }
   graph=0;game=defaults();
+  if(n===3)Object.assign(game,{hero:P.parse('As9c'),board:P.parse('Qh9s4h2c8d'),keys:P.presets[1].keys,mtt:true,pko:true,pot:10,bet:12,stacks:[24,12,8,5],prizes:[500,300,200,0],bounties:[30,200,50,20],cashShare:50});
   if(n===1)Object.assign(game,{hero:P.parse('As9c'),board:P.parse('Qh9s4h2c8d'),keys:P.presets[1].keys,mtt:true,bet:12,stacks:[12,32,3]});
   render();
 }

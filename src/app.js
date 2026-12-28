@@ -73,11 +73,12 @@ function refresh(){
 function decisionView(g,r,d){
   const uncertain=Math.abs(d.ev)<=d.margin+1e-9;
   const title=uncertain?(r.sim?'В пределах погрешности':'Колл и фолд равноценны'):d.ev>0?'Колл выгоден':'Фолд выгоднее';
-  const note=uncertain?'Измените диапазон и сравните результаты.':`Эквити ${d.ev>0?'выше':'ниже'} порога ${g.mtt?'ICM ':''}на ${num(100*Math.abs(r.eq-d.threshold))} п. п. `;
+  const note=uncertain?'Измените диапазон и сравните результаты.':`Эквити ${d.ev>0?'выше':'ниже'} порога ${d.pko?'PKO ':g.mtt?'ICM ':''}на ${num(100*Math.abs(r.eq-d.threshold))} п. п. `;
   return `<div class="metrics"><div><span>Шансы банка ${info('ev','Расчёт шансов банка')}</span><strong>${pct(d.odds)}</strong></div>
     <div><span>EV колла ${info(g.mtt?'icm':'ev','Ожидаемый результат')}</span><strong class="${d.ev>=0?'good':'bad'}">${signed(d.ev)}${unit(g)}</strong></div></div>
-    ${g.mtt?`<p>Порог ICM <b>${pct(d.threshold)}</b> · Премия за риск ${signed(100*(d.threshold-d.odds),1)} п. п.<br>EV в фишках ${signed(d.chip)} BB<br>Выплата при фолде ${num(d.fold,2)} $ · При колле ${num(d.fold+d.ev,2)} $</p>
-    <details class="payouts"><summary>Выплаты по исходам</summary>${d.outcomes.map((x,i)=>`<div class="between"><span>${['Поражение','Делёж','Победа'][i]}</span><b>${num(x,2)} $</b></div>`).join('')}</details>`:d.rake?`<p>Комиссия с банка ${num(d.rake,2)} BB · Порог с рейком <b>${pct(d.threshold,2)}</b><br>EV без рейка ${signed(d.chip)} BB</p>`:''}
+    ${g.mtt?`<p>Порог ${d.pko?'PKO':'ICM'} <b>${pct(d.threshold)}</b> · Премия за риск ${signed(100*(d.threshold-d.odds),1)} п. п.<br>EV в фишках ${signed(d.chip)} BB<br>Оценка при фолде ${num(d.fold,2)} $ · При колле ${num(d.fold+d.ev,2)} $</p>
+    <details class="payouts"><summary>Оценки по исходам</summary>${d.outcomes.map((x,i)=>`<div class="between"><span>${['Поражение','Делёж','Победа'][i]}</span><b>${num(x,2)} $</b></div>`).join('')}</details>`:d.rake?`<p>Комиссия с банка ${num(d.rake,2)} BB · Порог с рейком <b>${pct(d.threshold,2)}</b><br>EV без рейка ${signed(d.chip)} BB</p>`:''}
+    ${bountyBreakdown(g,d)}
     <div class="call ${uncertain?'neutral':d.ev<0?'negative':''}">${icon(uncertain?'info':d.ev>0?'trend':'undo',22)}<div><b>${title}</b><p>${note}Расчёт без дальнейших ставок${d.rake?' с учётом рейка':''}.</p></div></div>
     <div class="footnote">${num(r.n,0)} ${r.sim?'симуляций · EV ± '+num(d.margin,2)+unit(g):'вариантов · Рук соперника '+num(r.count,0)} ${info('stats','Метод расчёта')}</div>`;
 }
@@ -236,6 +237,11 @@ function newQuiz(){
     const bet=[3,6,9,12,18][Math.floor(Math.random()*5)];
     const g={...defaults(),mtt:!!quizMode,hero:cards.slice(0,2),board:cards.slice(2),bet,
       stacks:[bet,32,5],keys:P.presets[Math.floor(Math.random()*3)].keys};
+    if(quizMode===2){
+      const bounty=[60,100,200][Math.floor(Math.random()*3)];
+      const stacks=Math.random()<.25?[bet,bet+12,5]:[bet+12,bet,5];
+      Object.assign(g,{pko:true,cashShare:50,bounties:[40,bounty,30],stacks});
+    }
     const r=P.analyze(g),d=P.decision(g,r);
     if(Math.abs(d.ev)>.01){quiz={g,r,d};break;}
   }
@@ -245,13 +251,14 @@ function trainer(){
   if(!quiz)newQuiz();
   const {g,r,d}=quiz;
   const done=answer!=null;
-  main.innerHTML=top('Тренажёр',trainingTabs())+`<div class="layout"><section>${segments(['Кэш','Турнир'],quizMode,'quizMode')}<div style="height:16px"></div>
+  main.innerHTML=top('Тренажёр',trainingTabs())+`<div class="layout"><section>${segments(['Кэш','Турнир','PKO'],quizMode,'quizMode')}<div style="height:16px"></div>
     <div class="between">${heading('Колл или фолд?','trainer')}<small>${street(g.board.length)}</small></div>
     <p>После колла больше нет ставок. ${g.mtt?'Цель — максимальная ожидаемая выплата.':'Цель — максимальное EV в BB.'}</p>
     <h3>Ваша рука</h3>${cardRow(g.hero,2)}
     <h3>Борд</h3>${cardRow(g.board,5)}
     <p>Банк до ставки <b>${g.pot} BB</b> · Ставка <b>${g.bet} BB</b></p>
     ${g.mtt?`<p>Стеки до ставки (вы, соперник, третий игрок) <b>${g.stacks.join(' / ')} BB</b><br>Призы <b>${g.prizes.join(' / ')} $</b>. Третий игрок сбросил карты.</p>`:''}
+    ${g.pko?`<p>Полные баунти <b>${g.bounties.join(' / ')} $</b>. Сразу выплачивается ${g.cashShare}%, будущие награды оцениваются по доле фишек.</p>`:''}
     <h3>Диапазон соперника · ${rangeName(g.keys)}</h3>
     <p>${g.keys.join(' ')}</p>
     <div class="row">${done?btn('Следующая раздача','new','next','primary')+btn('Разобрать','openQuiz','analysis'):btn('Фолд','answer:0','','full')+btn('Колл','answer:1','','primary full')}</div></section>
@@ -259,7 +266,7 @@ function trainer(){
     ${done?`<h3>${answer===(d.ev>0)?'Верно':'Ошибка'}. Ваш ответ — ${answer?'колл':'фолд'}.</h3>
     ${decisionView(g,r,d)}
     <p>Вы платите ${g.bet} BB за итоговый банк ${g.pot+2*g.bet} BB. Для безубыточного колла в фишках нужно ${pct(d.odds)}. Против заданных рук у вас ${pct(r.eq,2)} эквити. EV в фишках равно ${signed(d.chip)} BB.</p>
-    ${g.mtt?`<p>С учётом выплат сравните эквити с порогом ICM ${pct(d.threshold,2)}. Фолд сохраняет ожидаемую выплату ${num(d.fold,2)} $.</p>`:''}`:
+    ${g.mtt?`<p>С учётом выплат сравните эквити с порогом ${d.pko?'PKO':'ICM'} ${pct(d.threshold,2)}. Фолд сохраняет ожидаемую выплату ${num(d.fold,2)} $.</p>`:''}`:
     `<div class="emptyState">${icon('trainer',58)}<h2>Оцените свою руку</h2><p>Сравните долю банка, которую надо оплатить, со своими шансами. После ответа появится разбор.</p>${btn('Вспомнить формулу','help:ev','help')}</div>`}
     </section></div>`;
 }
@@ -273,11 +280,11 @@ function historyView(){
   main.innerHTML=top('История',btn('Импорт CSV','import:csv','upload')+segments(['Кэш','Турниры'],historyMode,'historyMode'))+
   (!items.length?`<section class="emptyState">${icon('save',50)}<h2>Нет сохранённых раздач</h2><p>Сохраните раздачи в анализаторе, чтобы сравнить стратегии колла на своей выборке.</p>${btn('К анализу','analyze','analysis','primary')}</section>`:
   `<section><div class="between">${heading('Проверка стратегии','analysis')}${btn('Скачать CSV','csv','download')}</div>
-  <p>Колл, если эквити превышает ${historyMode?'порог ICM':'шансы банка'} как минимум на <b id="limit"></b> п. п. В остальных случаях фолд.</p>
+  <p>Колл, если эквити превышает ${historyMode?'порог ICM или PKO':'шансы банка'} как минимум на <b id="limit"></b> п. п. В остальных случаях фолд.</p>
   <input type="range" name="threshold" aria-label="Запас эквити" min="-20" max="30" step="1" value="${threshold}"><div class="metrics" id="test"></div><div id="checkPolicy"></div>
   <p>Среднее EV решения относительно фолда по сохранённым сценариям, с одинаковым весом каждой записи. Это оценка модели, а не фактический выигрыш.</p></section>
   <section>${heading('Раздачи · '+rows.length,'history')}
-  ${rows.map(({g,d,r,time,i})=>`<div class="record"><div>${handText(g.hero)}</div><div>${handText(g.board)||'Префлоп'}</div><div>${new Date(time).toLocaleDateString('ru-RU')}<br>${g.bet} в ${g.pot} BB</div><div>Эквити ${pct(r.eq)}<br>EV ${signed(d.ev)}${unit(g)}</div><div class="row">${btn('Открыть','load:'+i)}<button aria-label="Удалить" data-act="delete:${i}" class="flat">${icon('trash')}</button></div></div>`).join('')}</section>`);
+  ${rows.map(({g,d,r,time,i})=>`<div class="record"><div>${g.mtt&&g.pko?'<small>PKO</small> ':''}${handText(g.hero)}</div><div>${handText(g.board)||'Префлоп'}</div><div>${new Date(time).toLocaleDateString('ru-RU')}<br>${g.bet} в ${g.pot} BB</div><div>Эквити ${pct(r.eq)}<br>EV ${signed(d.ev)}${unit(g)}</div><div class="row">${btn('Открыть','load:'+i)}<button aria-label="Удалить" data-act="delete:${i}" class="flat">${icon('trash')}</button></div></div>`).join('')}</section>`);
   historyStats();
 }
 function historyStats(){
@@ -394,6 +401,8 @@ function handle(action){
       const [first,...rest]=(n?[.5,1,1.5]:[1/3,2/3,1]).map(x=>+(g.pot*x).toFixed(4));
       g.bet=first;g.extraBets=rest;applyChanges();break;
     }
+    case 'effectiveBet':
+      review=null;game.bet=Math.min(game.stacks[0],game.stacks[1]);$('input[name=bet]').value=game.bet;refresh();break;
     case 'setBet':review=null;$('.replay')?.remove();g.bet=n;$('input[name=bet]').value=n;refresh();break;
     case 'run':runSolver();break;
     case 'stop':stop();strategy();break;
@@ -441,7 +450,13 @@ document.addEventListener('input',e=>{
   if(name==='search'){rankFilter='';query=value;freqRows();return;}
   if(name==='threshold'){threshold=+value;historyStats();return;}
   if(name==='players'){resizeField(g,+value);review=null;applyChanges();return;}
-  if(['bet','pot','iterations','rake','cap','riverBet','samples','raiseTo','lockCall','lockRaise'].includes(name))g[name]=+value;
+  if(name==='pko'){
+    g.pko=e.target.checked;g.cashShare??=50;g.bounties??=g.stacks.map(()=>0);
+    applyChanges();return;
+  }
+  if(name==='cashShare')g.cashShare=value===''?NaN:+value;
+  else if(/^head[0-9]$/.test(name))g.bounties[+name[4]]=value===''?NaN:+value;
+  else if(['bet','pot','iterations','rake','cap','riverBet','samples','raiseTo','lockCall','lockRaise'].includes(name))g[name]=+value;
   else if(/^b[01]$/.test(name))g.extraBets[+name[1]]=+value;
   else if(/^[sp][0-9]$/.test(name))g[name[0]==='s'?'stacks':'prizes'][+name[1]]=+value;
   else return;
@@ -467,6 +482,8 @@ function examples(){
     ${btn('Открыть в анализе','example:0','cards')}
     <h3>Цена вылета из турнира</h3><p>У вас A♠ 9♣. Соперник с узким диапазоном ставит весь ваш оставшийся стек. Сравните решение в турнире и в кэше для одного и того же борда.</p>
     ${btn('Открыть пример ICM','example:1','pie')}
+    <h3>Стоит ли коллировать за баунти?</h3><p>На ривере вы покрываете стек соперника с наградой 200 $. Сравните обычный ICM с PKO, затем уменьшите ставку на 1 BB.</p>
+    ${btn('Открыть пример PKO','example:3','pie')}
     <h3>Сколько нужно блефов?</h3><p>Вы ставите размер банка или делаете чек. У вас AA или 22, у соперника QQ. Запустите солвер. Сравните частоты ставки с сильной рукой и с блефом.</p>
     ${btn('Открыть в солвере','example:2','solver')}`);
 }
@@ -479,6 +496,7 @@ function loadExample(n){
     return;
   }
   graph=0;game=defaults();
+  if(n===3)Object.assign(game,{hero:P.parse('As9c'),board:P.parse('Qh9s4h2c8d'),keys:P.presets[1].keys,mtt:true,pko:true,pot:10,bet:12,stacks:[24,12,8,5],prizes:[500,300,200,0],bounties:[30,200,50,20],cashShare:50});
   if(n===1)Object.assign(game,{hero:P.parse('As9c'),board:P.parse('Qh9s4h2c8d'),keys:P.presets[1].keys,mtt:true,bet:12,stacks:[12,32,3]});
   render();
 }

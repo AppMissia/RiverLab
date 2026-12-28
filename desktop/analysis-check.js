@@ -24,6 +24,13 @@
   while(document.querySelectorAll('.riskTable button').length!==12)await wait();
   document.querySelector('.studioTabs [href="#variance"]').click();
   while(!document.querySelector('#varianceReport .fan'))await wait();
+  document.querySelector('nav [href="#analysis"]').click();
+  while(!document.querySelector('[data-act="examples"]'))await wait();
+  document.querySelector('[data-act="examples"]').click();
+  document.querySelector('[data-act="example:3"]').click();
+  if(document.querySelectorAll('.pkoLine').length!==3)return;
+  if(!document.querySelector('.pkoBreakdown').innerText.includes('+8,77'))return;
+  window.chrome.webview.postMessage('PKO example passed');
   while(!document.querySelector('#updateVersion')?.textContent.match(/\d+\.\d+\.\d+/))await wait();
   document.querySelector('#updateButton').click();
   if(!document.querySelector('#updateButton')||!document.querySelector('#updateVersion').closest('dialog').open)return;

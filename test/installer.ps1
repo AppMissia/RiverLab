@@ -21,33 +21,26 @@ function Assert-RiverState([bool]$installed) {
 }
 $setup = Join-Path (Split-Path $PSScriptRoot -Parent) 'RiverLab-Setup-x64.exe'
 Get-FileHash $setup
-Invoke-RiverSetup $setup
+# Start from the actual published 0.8.0 installer, the first version with
+# the updater. Verify it independently of the new build.
+$root = Split-Path $PSScriptRoot -Parent
+$previous = Join-Path $root 'previous\RiverLab-Setup-x64.exe'
+if ((Get-FileHash $previous).Hash -ne '854e08022fb3152eb1329c8b65e1948bf62bfe658f47c11f417bf19765cfe030') {
+    throw 'Unexpected installer for version 0.8.0'
+}
+Invoke-RiverSetup $previous
 Assert-RiverState $true
+if ((Get-ItemProperty $key).DisplayVersion -ne '0.8.0') {throw 'Unexpected initial version'}
 New-Item -ItemType Directory -Path $profilePath -Force | Out-Null
 $marker = Join-Path $profilePath 'test-user-data'
 Set-Content -Path $marker -Value 'retained'
-Invoke-RiverSetup $setup
-Assert-RiverState $true
-# Exercise the real shutdown path, with a test build reporting an older version.
-# Stage the shipped, signed payload locally so this never depends on the public
-# release already existing and never downloads a different installer.
-$root = Split-Path $PSScriptRoot -Parent
-$versionFile = Join-Path $root 'desktop\version'
-$version = (Get-Content $versionFile -Raw).Trim()
+# Stage the candidate locally since it is not yet published.
+$version = (Get-Content "$root\desktop\version" -Raw).Trim()
 $updates = Join-Path $profilePath 'Updates'
 New-Item -ItemType Directory -Path $updates -Force | Out-Null
 Copy-Item "$root\update.json" "$updates\pending.json"
 Copy-Item $setup "$updates\setup-$version.exe"
 Set-Content "$updates\checked" -Value 'fixture'
-try {
-    Set-Content $versionFile -Value '0.7.0' -Encoding ascii
-    node desktop/build.js
-    if ($LASTEXITCODE -ne 0) {throw 'Failed to compile previous-version fixture'}
-    Copy-Item "$root\desktop\RiverLab*.exe" $program -Force
-} finally {
-    Set-Content $versionFile -Value $version -Encoding ascii
-}
-Set-ItemProperty -Path $key -Name DisplayVersion -Value '0.7.0'
 function Open-RiverWindow([string]$exe) {
     $app = Start-Process -FilePath "$program\$exe" -PassThru
     for ($i=0; $i -lt 120; $i++) {
@@ -66,7 +59,7 @@ $flow = Open-RiverWindow 'RiverLabFlow.exe'
 Start-Sleep -Seconds 2
 Close-RiverWindow $review
 Start-Sleep -Seconds 2
-if ((Get-ItemProperty $key).DisplayVersion -ne '0.7.0' -or $flow.HasExited) {throw 'Updated during active session'}
+if ((Get-ItemProperty $key).DisplayVersion -ne '0.8.0' -or $flow.HasExited) {throw 'Updated during active session'}
 Close-RiverWindow $flow
 for ($i=0; $i -lt 100; $i++) {
     if ((Get-ItemProperty $key).DisplayVersion -eq $version) {break}
@@ -76,7 +69,9 @@ if ((Get-ItemProperty $key).DisplayVersion -ne $version) {throw 'Automatic updat
 Start-Sleep -Seconds 1
 if ((Get-Content $marker) -ne 'retained') {throw 'Update changed user profile'}
 Assert-RiverState $true
-Write-Output "Signed automatic upgrade to $version passed after both windows closed"
+Write-Output "Signed automatic upgrade from 0.8.0 to $version passed after both windows closed"
+Invoke-RiverSetup $setup
+Assert-RiverState $true
 Expand-Archive RiverLab-Windows-x64.zip -DestinationPath package
 foreach ($exe in @('RiverLab.exe','RiverLabFlow.exe')) {
     if ((Get-FileHash "$program\$exe").Hash -ne (Get-FileHash "package\$exe").Hash) { throw 'Installer and portable archive differ' }

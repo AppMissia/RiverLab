@@ -2,18 +2,24 @@
 function scenarioFactory(poker) {
   const original='date,mode,hero,board,villain,pot,bet,stacks,prizes,equity,threshold,chipEV,EV';
   const header=original.replace('equity,','rake,cap,equity,');
+  const extended=header.replace('equity,','cashShare,bounties,equity,');
   function inputFields(g,time){
-    return [new Date(time).toISOString(),g.mtt?'ICM':'cash',g.hero.map(poker.code).join(''),
+    return [new Date(time).toISOString(),g.mtt?g.pko?'PKO':'ICM':'cash',g.hero.map(poker.code).join(''),
       g.board.map(poker.code).join(''),g.exact?g.exact.map(poker.code).join(''):g.keys.join(' '),
-      g.pot,g.bet,g.mtt?g.stacks.join('/'):'',g.mtt?g.prizes.join('/'):'',g.mtt?0:g.rake||0,g.mtt?0:g.cap||0];
+      g.pot,g.bet,g.mtt?g.stacks.join('/'):'',g.mtt?g.prizes.join('/'):'',g.mtt?0:g.rake||0,g.mtt?0:g.cap||0,...(g.mtt&&g.pko?[g.cashShare,g.bounties.join('/')]:[])];
   }
   function exportData(list){
-    return [header,...list.map(({g,r,d,time})=>[...inputFields(g,time),r.eq,d.threshold,d.chip,d.ev].join(','))].join('\n');
+    const pko=list.some(({g})=>g.mtt&&g.pko);
+    return [pko?extended:header,...list.map(({g,r,d,time})=>{
+      const inputs=inputFields(g,time);
+      if(pko&&!(g.mtt&&g.pko))inputs.push('','');
+      return [...inputs,r.eq,d.threshold,d.chip,d.ev].join(',');
+    })].join('\n');
   }
-  function parseRow(row,legacy){
+  function parseRow(row,legacy,withPKO){
     const fields=row.split(',');
     const [date,mode,hero,board,villain,pot,bet,stacks,prizes]=fields;
-    if(fields.length!==(legacy?13:15)||!['ICM','cash'].includes(mode)||!Number.isFinite(Date.parse(date)))throw Error('Неверные поля');
+    if(fields.length!==(legacy?13:withPKO?17:15)||!['ICM','cash','PKO'].includes(mode)||(mode==='PKO'&&!withPKO)||!Number.isFinite(Date.parse(date)))throw Error('Неверные поля');
     const number=v=>{
       if(!/^\d+(?:\.\d+)?(?:e[+-]?\d+)?$/.test(v))throw Error('Неверное число');
       return Number(v);
@@ -23,21 +29,25 @@ function scenarioFactory(poker) {
     const exact=validCards(villain)&&villain.length===4?poker.parse(villain):null;
     const keys=exact?poker.matrix:[...new Set(villain.trim().split(/\s+/))];
     if(keys.some(k=>!poker.matrix.includes(k)))throw Error('Неверный диапазон');
-    const mtt=mode==='ICM';
+    const mtt=mode!=='cash';
     const g={hero:poker.parse(hero),board:poker.parse(board),exact,keys,mtt,rake:legacy?0:number(fields[9]),cap:legacy?0:number(fields[10]),pot:number(pot),bet:number(bet),
       stacks:mtt?stacks.split('/').map(number):[20,32,8],prizes:mtt?prizes.split('/').map(number):[500,300,200]};
+    if(mode==='PKO'){
+      Object.assign(g,{pko:true,cashShare:number(fields[11]),bounties:fields[12].split('/').map(number)});
+      poker.bountyValue(g,g.stacks);
+    }else if(withPKO&&(fields[11]||fields[12]))throw Error('Баунти требуют режима PKO');
     poker.payoffs(g);
     return {g,time:Date.parse(date)};
   }
   function parseFile(text,known,progress=()=>{}){
     const lines=text.replace(/^\uFEFF/,'').trim().split(/\r?\n/);
     const columns=lines.shift(),legacy=columns===original;
-    if(!legacy&&columns!==header)throw Error('Нужен CSV из раздела «История» RiverLab.');
+    if(!legacy&&columns!==header&&columns!==extended)throw Error('Нужен CSV из раздела «История» RiverLab.');
     const fresh=[],errors={},seen=new Set(known);
     let duplicates=0;
     for(let i=0;i<lines.length;i++){
       try{
-        const {g,time}=parseRow(lines[i],legacy);
+        const {g,time}=parseRow(lines[i],legacy,columns===extended);
         const id=inputFields(g,time).join(',');
         if(seen.has(id))duplicates++;
         else{
@@ -53,7 +63,7 @@ function scenarioFactory(poker) {
   function split(items){
     const ordered=[...items].sort((a,b)=>a.time-b.time);
     // Keep repeat saves of the exact same scenario in the same partition.
-    const key=g=>JSON.stringify([g.mtt,[...g.hero].sort(),g.board,g.exact?[...g.exact].sort():[...g.keys].sort(),g.pot,g.bet,g.mtt&&g.stacks,g.mtt&&g.prizes,g.mtt?0:g.rake||0,g.mtt?0:g.cap||0]);
+    const key=g=>JSON.stringify([g.mtt,[...g.hero].sort(),g.board,g.exact?[...g.exact].sort():[...g.keys].sort(),g.pot,g.bet,g.mtt&&g.stacks,g.mtt&&g.prizes,g.mtt?0:g.rake||0,g.mtt?0:g.cap||0,g.mtt&&g.pko?[g.cashShare,g.bounties]:null]);
     const cases=new Map();
     for(const item of ordered){
       const k=key(item.g);

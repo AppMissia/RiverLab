@@ -169,18 +169,54 @@ function mathFactory() {
     return {fold,take,callFee,checkFee,check:[fold,settle(p/2,p/2,.5,checkFee),take],
       call:[settle(-b,p+b,0,callFee),settle(p/2,p/2,.5,callFee),settle(p+b,-b,1,callFee)]};
   }
+  // Distribute the remaining bounty pool by chip share. The winner of the
+  // tournament also keeps their own bounty. Immediate payouts leave the pool.
+  function bountyValue({bounties,cashShare},stacks,winner=-1,loser=-1){
+    if(!Array.isArray(bounties)||bounties.length!==stacks.length||
+        !bounties.every(b=>Number.isFinite(b)&&b>=0&&b<=1e9))
+      throw Error('Укажите полную награду каждого игрока от 0 до 1 млрд $.');
+    if(!Number.isFinite(cashShare)||cashShare<0||cashShare>100)
+      throw Error('Доля немедленной выплаты должна быть от 0 до 100%.');
+    const pool=bounties.reduce((s,x)=>s+x,0);
+    const chips=stacks.reduce((s,x)=>s+x,0);
+    const eliminated=loser>=0&&stacks[loser]===0;
+    const award=eliminated?bounties[loser]:0;
+    const paid=award*cashShare/100;
+    const future=stacks.map(x=>(pool-paid)*(x/chips));
+    const values=future.map((x,i)=>x+(i===winner?paid:0));
+    return {paid,added:award-paid,eliminated,future,values};
+  }
+  function pkoDecision(g,r,u){
+    const [x,y,...rest]=g.stacks,{pot:p,bet:b}=g;
+    const fold=bountyValue(g,[x,y+p,...rest]);
+    const loss=bountyValue(g,[x-b,y+p+b,...rest],1,0);
+    const tie=bountyValue(g,[x+p/2,y+p/2,...rest]);
+    const win=bountyValue(g,[x+p+b,y-b,...rest],0,1);
+    const weights=[r.lose,r.tie,r.win];
+    const expected=deltas=>deltas.reduce((s,x,i)=>s+weights[i]*x,0);
+    const baseEV=expected(u.call.map(v=>v[0]-u.fold[0]));
+    const futureEV=expected([loss,tie,win].map(v=>v.future[0]-fold.future[0]));
+    const cashEV=r.win*win.paid;
+    const foldTotal=u.fold[0]+fold.values[0];
+    const totals=[loss,tie,win].map((v,i)=>u.call[i][0]+v.values[0]);
+    return {baseEV,futureEV,cashEV,foldTotal,totals,cash:win.paid,added:win.added,
+      knockOut:win.eliminated,knockOutChance:win.eliminated?r.win:0,exitChance:loss.eliminated?r.lose:0};
+  }
   function decision(config,r){
     const {pot:p,bet:b}=config,u=payoffs(config);
     const chip=r.eq*(p+2*b)-b;
-    const ev=config.mtt?r.win*u.call[2][0]+r.tie*u.call[1][0]+r.lose*u.call[0][0]-u.fold[0]:chip-r.eq*u.callFee;
+    const pko=config.mtt&&config.pko?pkoDecision(config,r,u):null;
+    const outcomes=pko?pko.totals:u.call.map(pay=>pay[0]);
+    const fold=pko?pko.foldTotal:u.fold[0];
+    const ev=config.mtt?r.win*outcomes[2]+r.tie*outcomes[1]+r.lose*outcomes[0]-fold:chip-r.eq*u.callFee;
     // Equity threshold holding tie probability fixed.
-    const span=u.call[2][0]-u.call[0][0];
-    const threshold=(u.fold[0]-u.call[0][0]-r.tie*(u.call[1][0]-u.call[0][0]))/span+r.tie/2;
-    const variance=[r.lose,r.tie,r.win].reduce((sum,prob,i)=>sum+prob*(u.call[i][0]-u.fold[0]-ev)**2,0);
-    return {chip,ev,odds:b/(p+2*b),threshold,margin:r.sim?1.96*Math.sqrt(variance/r.n):0,fold:u.fold[0],
-      rake:u.callFee,outcomes:u.call.map(pay=>pay[0])};
+    const span=outcomes[2]-outcomes[0];
+    const threshold=(fold-outcomes[0]-r.tie*(outcomes[1]-outcomes[0]))/span+r.tie/2;
+    const variance=[r.lose,r.tie,r.win].reduce((sum,prob,i)=>sum+prob*(outcomes[i]-fold-ev)**2,0);
+    return {chip,ev,odds:b/(p+2*b),threshold,margin:r.sim?1.96*Math.sqrt(variance/r.n):0,fold,
+      rake:u.callFee,outcomes,...(pko?{pko}:{})};
   }
-  return {ranks,suits,deck,parse,card,code,label,matrix,presets,combos,evaluate,names,analyze,icm,payoffs,decision};
+  return {ranks,suits,deck,parse,card,code,label,matrix,presets,combos,evaluate,names,analyze,icm,payoffs,decision,bountyValue};
 }
 const Poker=mathFactory();
 if(typeof module!=="undefined")module.exports=Poker;

@@ -97,6 +97,8 @@ with sync_playwright() as pw:
     a.locator("#deletePhoto").click()
     a.locator("#confirmDelete").click()
     a.locator('[data-shot="3"]').wait_for(state="detached")
+    # Wait through the empty intermediate render while IndexedDB is read.
+    a.wait_for_function("""document.querySelectorAll('[data-shot]').length===4""")
     assert a.locator('[data-shot]').count()==4
     a.locator('nav a[href="#solver"]').click()
     a.locator('[data-act=run]').click()

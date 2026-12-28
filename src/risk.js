@@ -1,23 +1,33 @@
 // Heads-up stack collisions at a final table before any forced money.
 // Compare the starting prize equity with all-in wins and losses at even odds.
-function icmPressure({stacks,prizes,bounties},P){
+function icmPressure(g,P){
+  const {stacks,prizes,bounties,pko}=g;
   P.payoffs({pot:1,bet:Math.min(...stacks),stacks,prizes,mtt:true});
   if(bounties.length!==stacks.length||!bounties.every(x=>Number.isFinite(x)&&x>=0&&x<=1e9))
     throw Error('Проверьте награды за выбивание.');
   const initial=P.icm(stacks,prizes);
+  const current=pko?P.bountyValue(g,stacks).values:stacks.map(()=>0);
   const matrix=stacks.map(()=>stacks.map(()=>null));
   function cell(i,j,w,l){
-    const gain=w-initial[i],loss=initial[i]-l;
-    const cash=stacks[i]>=stacks[j]?bounties[j]:0;
+    const gain=w.prize[i]-initial[i],loss=initial[i]-l.prize[i];
+    const cash=stacks[i]>=stacks[j]?(pko?w.bounty.paid:bounties[j]):0;
     const threshold=loss/(gain+loss);
-    return {risk:Math.min(stacks[i],stacks[j]),gain,loss,cash,
-      factor:gain>1e-9?loss/gain:null,threshold,withKO:loss/(gain+loss+cash)};
+    const before=initial[i]+current[i];
+    const win=w.prize[i]+(pko?w.bounty.values[i]:cash);
+    const lose=l.prize[i]+(pko?l.bounty.values[i]:0);
+    return {risk:Math.min(stacks[i],stacks[j]),gain,loss,cash,before,win,lose,
+      added:pko?w.bounty.added:0,immediate:loss/(gain+loss+cash),
+      factor:gain>1e-9?loss/gain:null,threshold,withKO:(before-lose)/(win-lose)};
   }
   for(let i=0;i<stacks.length;i++)for(let j=0;j<i;j++){
     const risk=Math.min(stacks[i],stacks[j]);
-    const outcome=sign=>P.icm(stacks.map((s,k)=>s+(k===i?sign:k===j?-sign:0)*risk),prizes);
-    const w=outcome(1),l=outcome(-1);
-    matrix[i][j]=cell(i,j,w[i],l[i]);matrix[j][i]=cell(j,i,l[j],w[j]);
+    const outcome=(winner,loser)=>{
+      const end=stacks.slice();
+      end[winner]+=risk;end[loser]-=risk;
+      return {prize:P.icm(end,prizes),bounty:pko?P.bountyValue(g,end,winner,loser):null};
+    };
+    const w=outcome(i,j),l=outcome(j,i);
+    matrix[i][j]=cell(i,j,w,l);matrix[j][i]=cell(j,i,l,w);
   }
   return {initial,matrix};
 }

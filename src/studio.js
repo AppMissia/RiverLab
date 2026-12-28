@@ -94,16 +94,19 @@ function fieldAction(key,v){
 }
 function fieldViewAfterChange(){resetField();fieldView();}
 
-const prizeGame={stacks:[40,25,15,8],prizes:[500,300,200,0],bounties:[0,0,0,0]};
+const prizeGame={stacks:[40,25,15,8],prizes:[500,300,200,0],bounties:[0,0,0,0],alternate:[0,0,0,0],pko:false,cashShare:50};
 let duel=[1,0];
 function pressureView(){
   const g=prizeGame;
   main.innerHTML=top('Риск ICM',btn('Из турнира в анализе','riskCopy','analysis'))+studioTabs()+`<div class="pressureLayout">
     <section><div class="between">${heading('Финальный стол','cards')}<label>Игроков <select name="riskCount">${bookOptions([2,3,4,5,6,7,8,9,10],g.stacks.length)}</select></label></div>
-    <p>Стеки до обязательных ставок. Призы по местам, стек и награда по игрокам. Укажите только немедленную выплату за выбивание.</p>
+    <div class="pkoSwitch">${segments(['Фиксированная выплата','PKO'],+g.pko,'riskFormat')}</div>
+    <p>Стеки до обязательных ставок. Призы по местам, стек и награда по игрокам. ${g.pko?'Введите полные баунти, включая свою награду.':'Укажите только немедленную выплату за выбивание.'}</p>
+    ${g.pko?`<div class="pkoPercent">${field('Выплата сразу','riskShare',g.cashShare,'%')}<p>Остаток прибавляется к награде за победителя раздачи.</p></div>`:''}
     <div class="prizeInputs"><b>№</b><b>Стек, BB</b><b>Приз, $</b><b>Баунти, $</b>
     ${g.stacks.map((x,i)=>`<strong>${i+1}</strong>${['stacks','prizes','bounties'].map((key,j)=>`<input type="number" inputmode="decimal" min="0" step="any" name="risk_${key}_${i}" aria-label="${['Стек','Приз','Баунти'][j]} ${i+1}" value="${g[key][i]}">`).join('')}`).join('')}</div>
-    <p>Модель сравнивает пас с равным по фишкам риском двух игроков без мёртвых денег и ничьих. Один из них ставит весь меньший стек. Будущий рост баунти и изменение блайндов не учитываются.</p>
+    <p>Модель сравнивает пас с равным по фишкам риском двух игроков без мёртвых денег и ничьих. Один из них ставит весь меньший стек. ${g.pko?'Будущие награды оцениваются по доле фишек. Чемпион забирает и свою награду.':'Рост наград не учитывается.'}</p>
+    ${btn('Скачать матрицу CSV','riskCsv','download','full')}
     </section><section id="riskResult"></section></div>`;
   drawPressure();
 }
@@ -111,14 +114,18 @@ function drawPressure(){
   const box=$('#riskResult');
   let data;
   try{data=icmPressure(prizeGame,P);}catch(e){box.innerHTML=heading('Проверьте данные','info')+'<p>'+escaped(e.message)+'</p>';return;}
-  const [i,j]=duel,x=data.matrix[i][j],u=data.initial[i];
+  const [i,j]=duel,x=data.matrix[i][j],u=x.before;
   box.innerHTML=heading('Эквити для безубыточного олл-ина','grid')+`<p>Строка — ваш номер, столбец — соперник. Выберите пару, чтобы увидеть расчёт. В ячейках уже учтены введённые баунти.</p>
     <div class="overflow"><table class="riskTable"><thead><tr><th>№</th>${data.matrix.map((_,k)=>`<th>${k+1}</th>`).join('')}</tr></thead><tbody>
     ${data.matrix.map((row,a)=>`<tr><th>${a+1}</th>${row.map((y,b)=>`<td>${!y?'—':`<button data-act="duel:${a}-${b}" class="${a===i&&b===j?'chosenPair':''}" style="background:hsla(${Math.max(0,Math.min(161,160-580*(y.withKO-.5)))},46%,35%,.65)">${pct(y.withKO)}</button>`} </td>`).join('')}</tr>`).join('')}</tbody></table></div>
     <div class="between duelHead"><h2>Игрок ${i+1} против № ${j+1}</h2><span class="badge">Риск ${num(x.risk,1)} BB</span></div>
     <div class="postStats"><div>Порог ICM<b>${pct(x.threshold)}</b></div><div>С баунти<b>${pct(x.withKO)}</b></div><div>Премия ICM<b>${signed((x.threshold-.5)*100,1)} п. п.</b></div><div>Баббл-фактор<b>${x.factor===null?'∞':num(x.factor,2)}</b></div></div>
-    <div class="duelBars">${[['Сейчас',u],['Победа',u+x.gain+x.cash],['Поражение',Math.max(0,u-x.loss)]].map(([label,value],k)=>`<div>${label}<div class="meter"><i style="width:${100*value/(u+x.gain+x.cash)}%;background:${[colors[1],colors[0],'#f57884'][k]}"></i></div><b>${num(value,2)} $</b></div>`).join('')}</div>
-    <p>${x.cash?'Победа приносит дополнительно '+num(x.cash,2)+' $ за выбивание. ':''}Баббл-фактор — отношение потери к выигрышу в призовых ICM без баунти. Премия сравнивает порог ICM с 50% по фишкам.</p>`;
+    <div class="duelBars">${[['Сейчас',u],['Победа',x.win],['Поражение',x.lose]].map(([label,value],k)=>`<div>${label}<div class="meter"><i style="width:${100*value/x.win}%;background:${[colors[1],colors[0],'#f57884'][k]}"></i></div><b>${num(value,2)} $</b></div>`).join('')}</div>
+    ${prizeGame.pko?`<div class="pkoBreakdown"><div class="between"><b>Немедленная выплата</b><b>${num(x.cash,2)} $</b></div>
+      <div class="between"><span>Рост вашего баунти</span><b>${num(x.added,2)} $</b></div>
+      <div class="between"><span>Порог только с выплатой</span><b>${pct(x.immediate)}</b></div>
+      <div class="between"><span>Порог с будущими баунти</span><b class="good">${pct(x.withKO)}</b></div></div>`:''}
+    <p>${x.cash&&!prizeGame.pko?'Победа приносит дополнительно '+num(x.cash,2)+' $ за выбивание. ':''}Баббл-фактор — отношение потери к выигрышу в призовых ICM без баунти. Премия сравнивает порог ICM с 50% по фишкам.</p>`;
 }
 const varianceGame={capital:3000,horizon:500,rate:3,sd:85,source:0};
 function varianceView(){
@@ -157,9 +164,27 @@ function varianceReport(){
 function studioAction(key,v){
   if(key.startsWith('field')){fieldAction(key,v);return true;}
   switch(key){
+    case 'riskFormat':{
+      const g=prizeGame;
+      if(g.pko!==!!+v){
+        [g.bounties,g.alternate]=[g.alternate,g.bounties];
+        g.pko=!!+v;pressureView();
+      }
+      break;
+    }
+    case 'riskCsv':{
+      let data;
+      try{data=icmPressure(prizeGame,P);}catch(e){notify(e.message);break;}
+      const rows=['mode,player,opponent,risk_bb,icm_threshold,instant_threshold,total_threshold,cash,growth,before,win,loss'];
+      data.matrix.forEach((row,i)=>row.forEach((x,j)=>{
+        if(x)rows.push([prizeGame.pko?'PKO':'KO',i+1,j+1,x.risk,x.threshold,x.immediate,x.withKO,x.cash,x.added,x.before,x.win,x.lose].join(','));
+      }));
+      downloadCsv('RiverLab-ICM.csv',rows.join('\n'));break;
+    }
     case 'riskCopy':
       if(!game.mtt){notify('Сначала задайте турнирные стеки и выплаты в разделе «Раздача».');break;}
-      Object.assign(prizeGame,{stacks:game.stacks.slice(),prizes:game.prizes.slice(),bounties:game.stacks.map(()=>0)});
+      Object.assign(prizeGame,{stacks:game.stacks.slice(),prizes:game.prizes.slice(),bounties:game.pko?game.bounties.slice():game.stacks.map(()=>0),
+        pko:!!game.pko,cashShare:game.pko?game.cashShare:50,alternate:game.stacks.map(()=>0)});
       duel=[0,1];pressureView();break;
     case 'duel':duel=v.split('-').map(Number);drawPressure();break;
     case 'groupFilter':
@@ -184,10 +209,11 @@ function studioInput(name,value){
     for(let i=+value;i<6;i++)delete fieldGame['hand'+i];
     fieldGame.seats=+value;fieldViewAfterChange();
   }else if(name==='fieldSamples'){fieldGame.samples=+value;fieldViewAfterChange();}
+  else if(name==='riskShare'){prizeGame.cashShare=value===''?NaN:+value;drawPressure();}
   else if(name==='riskCount'){
     const g=prizeGame;
     resizeField(g,+value);
-    g.bounties=Array.from({length:+value},(_,i)=>g.bounties[i]||0);
+    g.alternate=Array.from({length:+value},(_,i)=>g.alternate[i]??0);
     duel=[0,1];pressureView();
   }else if(name?.startsWith('risk_')){
     const [,k,i]=name.split('_');
