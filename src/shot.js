@@ -4,6 +4,10 @@ function editShot(row,{odds,update,status}){
   const cards=(row.cards||[]).slice();
   let tournament=!!row.mtt;
   const box=$('#shotCards');
+  let suggested=null;
+  if(!cards.length)readLabCards(row.image).then(value=>{
+    if(value&&box.isConnected&&!cards.length){suggested=value;draw();}
+  }).catch(()=>{}); // Unrecognised images can always be transcribed by hand.
   function draw(){
     const enough=[2,5,6,7].includes(cards.length);
     const prompt=cards.length<2?'Укажите две карты на руках':cards.length===2?'Префлоп или добавьте флоп':cards.length<5?'Заполните три карты флопа':street(cards.length-2);
@@ -12,6 +16,7 @@ function editShot(row,{odds,update,status}){
       return `<button data-slot="${n}" aria-label="Карта ${n+1}" ${n>=cards.length?'disabled':''}>${cards[n]==null?'·':short(cards[n])}</button>`;
     }).join('');
     box.innerHTML=`<div class="between shotFormat"><label>Формат</label><div class="segments"><button class="${!tournament?'selected':''}" data-type="0">Кэш</button><button class="${tournament?'selected':''}" data-type="1">Турнир</button></div></div>
+    ${!cards.length&&suggested?`<button id="suggestShot" class="full">Вставить карты RiverLab ${handText(suggested)}</button>`:''}
     <div class="shotSlots"><div><label>Ваша рука</label><div>${slots(0,2)}</div></div><div><label>Борд</label><div>${slots(2,5)}</div></div></div>
     <div class="between pickHint"><span>${prompt}</span><button class="flat" id="undoShot" ${!cards.length?'disabled':''}>${icon('undo',15)}Назад</button></div>
     <div class="shotDeck">${[0,1,2,3].map(s=>Array.from({length:13},(_,i)=>{
@@ -34,7 +39,8 @@ function editShot(row,{odds,update,status}){
       review=null;graph=0;openGame(next);
       return;
     }
-    if(type!=null)tournament=!!+type;
+    if(b.id==='suggestShot')cards.push(...suggested);
+    else if(type!=null)tournament=!!+type;
     else if(pick!=null)cards.push(+pick);
     else if(slot!=null)cards.splice(+slot,1);
     else if(b.id==='undoShot')cards.pop();

@@ -88,3 +88,5 @@ kbd{font:600 12px Open,Arial,sans-serif;background:#252b34;color:#d5dae4;border:
  .flowTop .row button{padding:8px}
  .standalone .flowTop{gap:5px}
 }
+
+#suggestShot{flex-wrap:wrap;gap:5px;margin-bottom:14px;color:var(--green);font-size:13px}

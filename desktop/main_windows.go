@@ -54,7 +54,18 @@ type message struct {
 	private        uint32
 }
 
+func trace(s string) {
+	if !check {
+		return
+	}
+	file, err := os.OpenFile(filepath.Join(os.TempDir(), "riverlab-test.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0600)
+	if err == nil {
+		fmt.Fprintln(file, s)
+		file.Close()
+	}
+}
 func alert(s string) {
+	trace(s)
 	if check {
 		os.Exit(2)
 	}
@@ -118,9 +129,13 @@ func createWindow() (uintptr, error) {
 }
 func serve(request *edge.ICoreWebView2WebResourceRequest, args *edge.ICoreWebView2WebResourceRequestedEventArgs) {
 	uri, err := request.GetUri()
+	trace("Serving " + uri)
 	body, code, reason := []byte("Offline"), 404, "Not Found"
 	if err == nil && strings.SplitN(uri, "#", 2)[0] == origin {
 		body, code, reason = document, 200, "OK"
+		if check {
+			body = []byte(strings.Replace(string(body), "<script>", `<script>window.addEventListener('error',e=>chrome.webview.postMessage('error '+e.message));window.addEventListener('unhandledrejection',e=>chrome.webview.postMessage('exception '+String(e.reason)));</script><script>`, 1))
+		}
 	}
 	response, err := view.Environment().CreateWebResourceResponse(body, code, reason,
 		"Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nContent-Security-Policy: default-src 'none'; img-src blob: data:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; worker-src blob:; base-uri 'none'; form-action 'none'\r\n")
@@ -156,11 +171,13 @@ func run() error {
 		return err
 	}
 	passed := false
+	trace("Window created: " + title)
 	browser := edge.NewChromium()
 	browser.DataPath = folder
 	browser.SetErrorCallback(func(err error) { alert("Ошибка WebView2\n" + err.Error()) })
 	browser.WebResourceRequestedCallback = serve
 	browser.MessageCallback = func(s string, _ *edge.ICoreWebView2, _ *edge.ICoreWebView2WebMessageReceivedEventArgs) {
+		trace("Browser: " + s)
 		if check && s == "TestSuccess" {
 			passed = true
 			user.NewProc("PostMessageW").Call(hwnd, 0x10, 0, 0) // WM_CLOSE
@@ -178,11 +195,13 @@ func run() error {
 	if !browser.Embed(hwnd) {
 		return fmt.Errorf("Не удалось открыть окно WebView2.")
 	}
+	trace("Embedded")
 	view = browser
 	browser.AddWebResourceRequestedFilter("*", edge.COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT)
 	if check {
 		browser.NavigationCompletedCallback = func(_ *edge.ICoreWebView2, _ *edge.ICoreWebView2NavigationCompletedEventArgs) {
-			browser.Eval(checkScript)
+			trace("Navigation completed")
+			browser.Eval(`window.chrome.webview.postMessage('DOM '+document.title+' '+document.readyState+' '+document.body.innerText.slice(0,100));` + checkScript)
 		}
 	}
 	_ = browser.AllowExternalDrag(true)
@@ -190,6 +209,7 @@ func run() error {
 	if err = browser.Show(); err != nil {
 		return err
 	}
+	trace("Navigating")
 	browser.Navigate(origin)
 	user.NewProc("ShowWindow").Call(hwnd, 5)
 	user.NewProc("UpdateWindow").Call(hwnd)

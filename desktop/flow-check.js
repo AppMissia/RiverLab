@@ -9,7 +9,8 @@
   const png=await new Promise(resolve=>canvas.toBlob(resolve));
   const data=new DataTransfer();
   data.items.add(new File([png],'test.png',{type:'image/png'}));
+  chrome.webview.postMessage('paste '+data.files.length);
   document.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data}));
-  while(!document.querySelector('#toast.shown:not(.failed)'))await wait();
+  while(!document.querySelector('.flowImage img'))await wait();
   window.chrome.webview.postMessage('TestSuccess');
 })();

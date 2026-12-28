@@ -62,8 +62,10 @@ with sync_playwright() as pw:
     a=window("RiverLab.html",1320)
     a.locator(".openShots").click()
     assert "100 BB" in a.locator("#photoNote").input_value()
+    a.locator("#suggestShot").click()
+    assert a.locator(".shotSlots [data-slot]:not([disabled])").count()==5
     for card in [49,45,41,28,9]:
-        a.locator(f'[data-pick="{card}"]').click()
+        assert a.locator(f'[data-pick="{card}"]').is_disabled()
     assert a.locator('[data-pick="49"]').is_disabled()
     width_check(a,[320,360,390,412,575,768,955,1024,1320])
     screenshot(a,"screenshot-review")
