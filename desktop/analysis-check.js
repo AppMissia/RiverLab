@@ -31,6 +31,17 @@
   if(document.querySelectorAll('.pkoLine').length!==3)return;
   if(!document.querySelector('.pkoBreakdown').innerText.includes('+8,77'))return;
   window.chrome.webview.postMessage('PKO example passed');
+  document.querySelector('nav [href="#solver"]').click();
+  while(!document.querySelector('[href="#push"]'))await wait();
+  document.querySelector('[href="#push"]').click();
+  while(!document.querySelector('[data-act="preDepth:10"]'))await wait();
+  for(const action of ['mode:0','preDepth:10','compute'])
+    document.querySelector('[data-act="'+action+'"]').click();
+  while(document.querySelectorAll('.pushMap button').length!==169)await wait();
+  document.querySelector('[data-act="preSeat:1"]').click();
+  const rates=[...document.querySelectorAll('.preRates strong')].map(x=>x.textContent);
+  if(rates[0]!=='58,3%'||rates[1]!=='36,6%')return;
+  window.chrome.webview.postMessage('Two-sided preflop example passed');
   while(!document.querySelector('#updateVersion')?.textContent.match(/\d+\.\d+\.\d+/))await wait();
   document.querySelector('#updateButton').click();
   if(!document.querySelector('#updateButton')||!document.querySelector('#updateVersion').closest('dialog').open)return;

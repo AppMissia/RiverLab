@@ -16,7 +16,7 @@ function fieldEquity({board,seats,samples=60000},P,progress=()=>{}){
       win:0,tie:0,n:0,share:0,squared:0}));
   });
   const next=P.deck.map(()=>({n:0,share:0}));
-  const exact=seats.length===2&&board.length>0;
+  const exact=seats.length===2;
   const dead=new Uint8Array(52);
   for(const c of board)dead[c]=1;
   const live=P.deck.filter(c=>!dead[c]);
@@ -25,7 +25,50 @@ function fieldEquity({board,seats,samples=60000},P,progress=()=>{}){
   function add(t,n,win,tie,fraction){
     t.n+=n;t.win+=win;t.tie+=tie;t.share+=win+tie*fraction;t.squared+=win+tie*fraction*fraction;
   }
-  if(exact){
+  if(exact&&!board.length){
+    if(seats.every(s=>s.exact)){
+      // The relative suits of two specific hands cannot be recovered from
+      // a class average. Enumerate all C(48,5) boards in the worker.
+      const cards=P.deck.filter(c=>!fixed.includes(c));
+      const [hero,other]=hands.map(list=>list[0]);
+      const a=hero.cards.slice(),b=other.cards.slice();
+      function visit(start,depth){
+        if(depth===5){
+          const s=P.evaluate(a),t=P.evaluate(b);
+          add(hero,1,+(s>t),+(s===t),.5);add(other,1,+(t>s),+(s===t),.5);
+          total++;return;
+        }
+        for(let c=start;c<=cards.length-5+depth;c++){
+          a[depth+2]=b[depth+2]=cards[c];visit(c+1,depth+1);
+        }
+      }
+      visit(0,0);
+    }else{
+      const groups=P.matchups(typeof showdowns!=='undefined'?showdowns:require('./showdowns'));
+      const sides=hands.map(list=>{
+        const map=new Map();
+        for(const h of list){
+          if(!map.has(h.key))map.set(h.key,[]);
+          map.get(h.key).push(h);
+        }
+        return groups.flatMap(({key,count},i)=>map.has(key)?[{list:map.get(key),count,i}]:[]);
+      });
+      for(const a of sides[0])for(const b of sides[1]){
+        const x=groups[a.i].match[b.i];
+        // One fixed combo represents a symmetric fraction of that class.
+        const scale=seats[0].exact?a.count:seats[1].exact?b.count:1;
+        const n=x.n/scale,win=x.win/scale,tie=x.tie/scale;
+        // Only class totals are reported in the preflop view.
+        add(a.list[0],n,win,tie,.5);add(b.list[0],n,n-win-tie,tie,.5);
+        total+=n;
+      }
+      for(const list of hands){
+        const counts=new Map();
+        for(const h of list)counts.set(h.key,(counts.get(h.key)||0)+1);
+        for(const h of list)h.combos=counts.get(h.key);
+      }
+    }
+  }else if(exact){
     const counts=()=>({n:0,c:new Int32Array(52)});
     function plus(s,h){
       s.n++;s.c[h.cards[0]]++;s.c[h.cards[1]]++;
@@ -107,7 +150,7 @@ function fieldEquity({board,seats,samples=60000},P,progress=()=>{}){
       win+=h.win;tie+=h.tie;share+=h.share;sq+=h.squared;
       if(h.made!==null)made[h.made]+=h.n/total;
       const group=groups[h.key]??={n:0,share:0,combos:0};
-      group.n+=h.n;group.share+=h.share;group.combos++;
+      group.n+=h.n;group.share+=h.share;group.combos+=h.combos||1;
     }
     const eq=share/total;
     return {eq,win:win/total,tie:tie/total,groups,made,

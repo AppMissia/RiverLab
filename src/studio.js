@@ -22,14 +22,14 @@ function fieldView(){
     <div class="fieldPlayers">${fieldList().map((s,i)=>`<div class="fieldSeat" style="--seat:${colors[i]}">
       <b>${i?'Игрок '+(i+1):'Вы'}</b>${cardRow(s.exact||[],2,'hand'+i,true)}
       ${btn(s.exact?'Задать диапазон':rangeName(s.keys),'range:group'+i,'grid',s.exact?'flat':'')}</div>`).join('')}</div>
-    <div class="between fieldRun"><label>Симуляций <select name="fieldSamples">${bookOptions([20000,60000,250000],g.samples)}</select></label>${btn('Рассчитать','fieldRun','play','primary')}</div>
-    <p>Нажмите на карты для точной руки или выберите диапазон. На постфлопе вдвоём выполняется полный перебор, на префлопе или при трёх и более игроках — симуляция.</p>
+    <div class="between fieldRun"><label ${g.seats===2?'hidden':''}>Симуляций <select name="fieldSamples">${bookOptions([20000,60000,250000],g.samples)}</select></label>${btn('Рассчитать','fieldRun','play','primary')}</div>
+    <p>Нажмите на карты для точной руки или выберите диапазон. Для двоих точный расчёт доступен с префлопа. Для трёх и более игроков используется симуляция.</p>
     </section><section id="fieldReport"></section></div><section id="fieldDetails" hidden></section>`;
   fieldReport();
 }
 function runField(){
   resetField();
-  const code=`const P=(${mathFactory.toString()})();const run=(${fieldEquity.toString()});onmessage=e=>{try{postMessage({r:run(e.data,P,x=>postMessage({x}))})}catch(error){postMessage({error:error.message})}}`;
+  const code=`const showdowns=${fieldGame.seats===2&&!fieldGame.board.length?JSON.stringify(showdowns):'[]'};const P=(${mathFactory.toString()})();const run=(${fieldEquity.toString()});onmessage=e=>{try{postMessage({r:run(e.data,P,x=>postMessage({x}))})}catch(error){postMessage({error:error.message})}}`;
   const url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
   const worker=fieldWorker=new Worker(url);URL.revokeObjectURL(url);
   worker.onmessage=({data})=>{
@@ -61,7 +61,7 @@ function fieldReport(error=''){
     <div>${r.players.map((x,i)=>`<div class="between seatShare" style="--seat:${colors[i]}"><span>${names[i]}</span><b>${pct(x.eq,2)}</b></div>`).join('')}</div></div>
     <table><thead><tr><th>Место</th><th>Победа</th><th>Делёж</th><th>Эквити</th></tr></thead><tbody>${r.players.map((x,i)=>`<tr><td>${names[i]}</td><td>${pct(x.win)}</td><td>${pct(x.tie)}</td><td style="color:${colors[i]}">${pct(x.eq,2)}</td></tr>`).join('')}</tbody></table>
     <p>${num(r.total,0)} ${r.exact?'исходов с учётом блокеров.':'симуляций. Приближённая погрешность вашего эквити при 95% доверии ±'+num(100*r.players[0].margin,2)+' п. п.'} Общий банк делится поровну между всеми победителями.</p>
-    ${r.exact&&fieldGame.board.length<5?`<h3>Эквити на следующей карте</h3><div class="nextGrid">${r.next.map((v,c)=>({v,c})).filter(x=>x.v!==null).sort((a,b)=>b.v-a.v).map(x=>`<button data-act="fieldNext:${x.c}">${short(x.c)} ${pct(x.v)}</button>`).join('')}</div><p>Выберите карту для пересчёта.</p>`:''}`;
+    ${r.exact&&fieldGame.board.length>0&&fieldGame.board.length<5?`<h3>Эквити на следующей карте</h3><div class="nextGrid">${r.next.map((v,c)=>({v,c})).filter(x=>x.v!==null).sort((a,b)=>b.v-a.v).map(x=>`<button data-act="fieldNext:${x.c}">${short(x.c)} ${pct(x.v)}</button>`).join('')}</div><p>Выберите карту для пересчёта.</p>`:''}`;
   const spot=r.players[fieldSeat];
   detail.innerHTML=`<div class="between">${heading('Структура диапазона','grid')}<div class="row"><select name="fieldSeat" aria-label="Участник разбора">${names.map((n,i)=>`<option value="${i}" ${fieldSeat===i?'selected':''}>${n}</option>`).join('')}</select>${btn('CSV','fieldCsv','download','flat')}</div></div>
     <div class="solverDetail"><div><h3>Эквити по стартовым рукам</h3><div class="matrix fieldMap">${P.matrix.map(k=>{

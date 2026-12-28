@@ -313,8 +313,9 @@ function openGame(g){
 }
 function handle(action){
   const [key,v]=action.split(':'),n=Number(v),g=active();
+  if(page==='push'&&(['preMode','preDepth','preSeat','preCsv','preQuiz','preAnswer','preNext','preBack'].includes(key)||key==='keepPush')){preAction(key,v);return;}
   if(studioAction(key,v))return;
-  if(['compute','cancelLab','route','streetView','turnSide','runout','inspect','keepPush'].includes(key)){labAction(key,v);return;}
+  if(['compute','cancelLab','route','streetView','turnSide','runout','inspect'].includes(key)){labAction(key,v);return;}
   if((key.endsWith('Range')&&key!=='applyRange')||key==='rangeAnswer'){rangeAction(key,v);return;}
   if(key.startsWith('book')||key==='pendingPage'){bookAction(key,v);return;}
   switch(key){

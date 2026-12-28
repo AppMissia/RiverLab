@@ -157,3 +157,27 @@
  .prizeInputs{grid-template-columns:19px repeat(3,minmax(0,1fr));gap:5px}
  .prizeInputs input{width:100%;padding:9px 5px}
 }
+
+.preMode{margin:18px 0}
+.preMode .segments{display:flex;flex-wrap:wrap}
+.preMode button{padding:8px 10px;flex:auto}
+.prePot{display:grid;grid-template-columns:1fr 1.4fr;gap:12px;align-items:start;margin:18px 0}
+.prePot h3{margin-top:0;font-size:13px}
+.prePot .row,.preHead,.preButtons{gap:6px;flex-wrap:wrap}
+.prePot .chip{padding:7px 9px;font-size:12px}
+.preRates,.preGap{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:18px;font-size:13px;color:var(--muted)}
+.preGap{grid-template-columns:repeat(2,minmax(0,1fr))}
+.preRates>div,.preGap>div{background:#14181e;border-radius:10px;padding:12px}
+.preRates strong,.preGap b{display:block;color:var(--ink);font-size:20px}
+.preGap b{font-size:16px;color:var(--green)}
+.matrix.pushMap button{color:#fff;background:linear-gradient(90deg,#197358 var(--play),#552f3e var(--play));border:0}
+.matrix.pushMap button:hover{filter:brightness(1.24)}
+.preButtons button{flex:auto;font-size:13px}
+@media(max-width:600px){
+ .prePot,.preGap{grid-template-columns:1fr}
+ .preRates{gap:4px;font-size:11px}
+ .preRates>div{padding:8px 5px}
+ .preRates strong{font-size:15px}
+ .preButtons button,.preMode .segments button{font-size:12px}
+ .preHead .segments button{padding:6px 10px}
+}

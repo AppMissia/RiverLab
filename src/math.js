@@ -25,6 +25,34 @@ function mathFactory() {
       if(selected.has(label(live[i],live[j]))) out.push([live[i],live[j]]);
     return out;
   }
+  // Ordered class pairs. Count legal opponent combinations against one
+  // representative of each class, then recover both directions by symmetry.
+  function matchups(table){
+    const hands=deck.map(()=>[]);
+    const rows=matrix.map(key=>({key,count:0,hero:null,match:[]}));
+    const lookup=new Map(matrix.map((key,i)=>[key,i]));
+    for(let i=1;i<52;i++)for(let j=0;j<i;j++){
+      const idx=lookup.get(label(i,j)),row=rows[idx];
+      row.hero??=[i,j];row.count++;
+      hands[i].push([j,idx]);
+    }
+    let index=0;
+    for(const [i,row] of rows.entries()){
+      const possible=new Uint8Array(169);
+      const [a,b]=row.hero;
+      for(let c=1;c<52;c++)if(c!==a&&c!==b)
+        for(const [d,k] of hands[c])if(d!==a&&d!==b)possible[k]++;
+      for(let j=i;j<169;j++){
+        const n=row.count*possible[j]*1712304;
+        const win=table[index++],tie=table[index++];
+        if(!Number.isInteger(win)||!Number.isInteger(tie)||win<0||tie<0||win+tie>n)
+          throw Error('Повреждена таблица префлопа.');
+        row.match[j]={n,win,tie};
+        if(i!==j)rows[j].match[i]={n,win:n-win-tie,tie};
+      }
+    }
+    return rows;
+  }
   // Lookup tables for the best straight and the five highest distinct ranks.
   const straight=new Int8Array(8192), high=new Int32Array(8192);
   for(let m=1;m<8192;m++){
@@ -216,7 +244,7 @@ function mathFactory() {
     return {chip,ev,odds:b/(p+2*b),threshold,margin:r.sim?1.96*Math.sqrt(variance/r.n):0,fold,
       rake:u.callFee,outcomes,...(pko?{pko}:{})};
   }
-  return {ranks,suits,deck,parse,card,code,label,matrix,presets,combos,evaluate,names,analyze,icm,payoffs,decision,bountyValue};
+  return {ranks,suits,deck,parse,card,code,label,matrix,presets,combos,evaluate,names,analyze,icm,payoffs,decision,bountyValue,matchups};
 }
 const Poker=mathFactory();
 if(typeof module!=="undefined")module.exports=Poker;

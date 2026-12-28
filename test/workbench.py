@@ -55,14 +55,14 @@ with sync_playwright() as pw:
     go("push")
     click("mode:0")
     p.locator("[name=s1]").fill("4")
-    p.locator("[name=samples]").select_option("2000")
+    click("preMode:1")
     click("compute")
     p.locator(".pushMap").wait_for()
-    assert "4,50 BB" in p.locator("#labResult").inner_text()
+    assert "4,50 BB" in p.locator("#labDetail").inner_text()
     p.locator("[name=s1]").fill("16")
     assert p.locator(".pushMap").count()==0
     click("mode:1")
-    p.locator("[name=samples]").select_option("6000")
+    click("preMode:0")
     click("compute")
     p.locator(".pushMap").wait_for()
     assert p.locator(".pushMap button").count()==169

@@ -62,7 +62,7 @@ test('Two-street constraints enforce range size and stacks',()=>{
   assert.throws(()=>turn({...base,ip:P.matrix,oop:P.matrix},P));
   assert.throws(()=>turn({...base,mtt:true,stacks:[11,12],prizes:[100,0]},P));
 });
-const pushSetup={pot:1.5,stacks:[9.5,15,6],prizes:[500,300,200],keys:['AA'],samples:1600};
+const pushSetup={pot:1.5,stacks:[9.5,15,6],prizes:[500,300,200],keys:['AA']};
 test('Small blind risk, blockers and rake-free uncontested win',()=>{
   const r=push({...pushSetup,rake:6},P);
   assert.equal(r.rows.length,169);
@@ -77,9 +77,9 @@ test('ICM shove uses the short big blind and the actual posted blind asymmetry',
   const g={...pushSetup,mtt:true,stacks:[15,4,6],pot:2,keys:P.presets[0].keys};
   const r=push(g,P);
   close(r.risk,4.5);
-  const x=r.rows[0],result=P.analyze({hero:x.hero,board:[],keys:g.keys},g.samples);
+  const x=r.rows[0],result=require('../src/field')({board:[],seats:[{exact:x.hero},{keys:g.keys}]},P).players[0];
   const prize=(a,b)=>P.icm([a,b,6],g.prizes)[0];
-  close(x.netCall,result.win*prize(21,0)+result.lose*prize(10.5,10.5)+result.tie*prize(15.75,5.25)-prize(15,6));
+  close(x.netCall,result.win*prize(21,0)+(1-result.win-result.tie)*prize(10.5,10.5)+result.tie*prize(15.75,5.25)-prize(15,6));
   close(r.uncontested,prize(17,4)-prize(15,6));
 });
 test('Profile aliases are local and never contain nicknames',async()=>{
@@ -132,9 +132,9 @@ test('Reimport enriches old hands in place, avoiding double counting',async()=>{
   assert.deepEqual(second.all,hands);
 });
 test('The preflop chart uses all 1,225 combinations for an unfiltered BB',()=>{
-  const r=push({...pushSetup,keys:P.matrix,samples:300},P);
+  const r=push({...pushSetup,keys:P.matrix},P);
   for(const x of r.rows){
-    assert.equal(x.call,1);assert.equal(x.netCall,x.ev);
+    assert.equal(x.call,1);close(x.netCall,x.ev);
     assert.equal(P.label(...x.hero),x.key);
   }
 });
