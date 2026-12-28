@@ -8,3 +8,8 @@
 *.log
 __pycache__/
 .DS_Store
+
+/desktop/app.html
+/desktop/*.exe
+/desktop/*.syso
+/desktop/check.js

@@ -11,16 +11,18 @@ const modeBar=g=>segments(['Кэш','Турнир'],+g.mtt,'mode');
 const saveButton=()=>btn('Сохранить','save','save','primary');
 function render(){
   const routeName=location.hash.slice(1);
-  page=Object.hasOwn(modes,routeName)||['turn','push','library'].includes(routeName)?routeName:'analysis';
-  const tab=['turn','push'].includes(page)?'solver':page==='library'?'trainer':page;
+  page=Object.hasOwn(modes,routeName)||['turn','push','library','flow'].includes(routeName)?routeName:'analysis';
+  if(page!=='flow')shots.release();
+  const tab=page==='flow'?'analysis':['turn','push'].includes(page)?'solver':page==='library'?'trainer':page;
   if(page!=='analysis')review=null;
   if(page!=='trainer')drill=null;
   $('nav').innerHTML=Object.entries(modes).map(([k,v])=>`<a href="#${k}" class="${k===tab?'current':''}">${icon(k)}${v}</a>`).join('');
-  ({analysis,trainer,solver,stats,bank,turn:lab,push:lab,library,history:historyView})[page]();
+  ({analysis,trainer,solver,stats,bank,flow:shots.render,turn:lab,push:lab,library,history:historyView})[page]();
 }
 function analysis(){
   const g=game;
-  main.innerHTML=top('Анализ раздачи',btn('Примеры','examples','trainer','flat')+btn('Случайная','random','shuffle')+saveButton())+`
+  main.innerHTML=top('Анализ раздачи','<a href="#flow" class="openShots" title="Ctrl+V">'+icon('picture')+'Скриншоты <kbd>Ctrl+V</kbd></a>'+btn('Примеры','examples','trainer','flat')+btn('Случайная','random','shuffle')+saveButton())+`
+    ${g.shot?`<div class="between fromPhoto">${btn('К снимку № '+g.shot,'backPhoto:'+g.shot,'picture','flat')}<span>${g.mtt?'Введите все стеки и выплаты за места. ':''}Проверьте диапазон соперника перед разбором.</span></div>`:''}
     ${review?`<div class="call neutral replay">${icon('history')}<div><b>${review.demo?'Учебный пример':review.mtt?'Турнир':'Кэш'} · ${review.pos} · Ваше действие — ${review.call?'колл':'фолд'}</b>
     <p>Решение на момент ставки. Выберите предполагаемый диапазон соперника. Расчёт ведётся в BB без будущих ставок, рейка и ICM.</p></div>${btn('К статистике','backStats')}</div>`:''}
     <div class="layout">
@@ -326,6 +328,7 @@ function handle(action){
     case 'retryDrill':startDrills(drill.wrong,drill.range);trainer();break;
     case 'statHelp':statHelp();break;
     case 'replay':replay(v);break;
+    case 'backPhoto':shots.show(n);break;
     case 'backStats':location.hash='stats';break;
     case 'list':listPage=n;renderHands(selectedHands().filter(h=>positionFilter==='Все'||h.pos===positionFilter));$('#played').scrollIntoView();break;
     case 'clearHands':showDialog('Удалить импортированные раздачи?',`<p>Будут удалены импортированные руки и рассчитанные по ним кэш-результаты. Сохранённые сценарии и введённые вручную итоги останутся.</p>${btn('Удалить все раздачи','removePlayed','trash')}`);break;
@@ -351,7 +354,7 @@ function handle(action){
       const a=deal(7);
       if(page==='turn')turnGame.board=a.slice(2,6);
       else if(page==='solver')river.board=a.slice(2);
-      else {game.hero=a.slice(0,2);game.board=a.slice(2,2+game.board.length);game.exact=null;}
+      else {delete game.shot;game.hero=a.slice(0,2);game.board=a.slice(2,2+game.board.length);game.exact=null;}
       applyChanges();break;
     }
     case 'clear':review=null;game.board=[];render();break;

@@ -512,6 +512,96 @@ button:disabled[data-act^="step"]{opacity:.35}
   #profiles .overflow td,#profiles .overflow th{padding:7px}
   .postStats b{font-size:18px}
 }
+/* The same inbox is used by the review UI and by the small Windows notebook. */
+kbd{font:600 12px Open,Arial,sans-serif;background:#252b34;color:#d5dae4;border:1px solid #3b424e;border-bottom-width:2px;border-radius:5px;padding:2px 6px}
+.openShots{padding:10px 14px;border-radius:9px;color:var(--green);background:#19312d;border:1px solid #29574b}
+.openShots:hover{background:#214038}
+.openShots kbd{font-size:10px;background:#25443f;color:#ace3d4;border-color:#386157}
+.flowTop .row,.flowTop,.fromPhoto,.flowStripTitle{flex-wrap:wrap}
+.flowBack,.fromPhoto .flat,.savePhoto,#pinPhoto[aria-pressed=true]{color:var(--green)}
+.fromPhoto{border:1px solid #304c44;background:#162a26;border-radius:12px;padding:10px 18px;margin-bottom:18px;font-size:13px}
+.standalone .wrap{max-width:760px}
+.standalone header .wrap{height:55px}
+.standalone .logo{font-size:21px}
+.standalone .logo svg{width:30px}
+.standalone .flowTop{margin:16px 0}
+.standalone h1{font-size:24px}
+.standalone button{font-size:13px;padding:8px 11px}
+.standalone .flowTop .row{gap:7px}
+.standalone section{padding:16px}
+.flowDrop,.standalone .flowDrop{border:dashed 2px #39665c;background:#152421;color:#b9cdc7;display:flex;flex-direction:column;width:100%;padding:clamp(26px,6vw,75px) 10px;gap:18px;border-radius:17px;font-size:13px;font-weight:400}
+.flowDrop svg{color:var(--green)}
+.flowDrop strong{color:var(--ink);font-size:clamp(16px,3vw,22px)}
+.flowDrop:hover:not(:disabled){background:#1b332e;border-color:var(--green)}
+.dropping:after{content:"Отпустите, чтобы добавить в Flow";position:fixed;inset:12px;border:2px dashed var(--green);border-radius:18px;pointer-events:none;display:grid;place-items:center;background:#102f29ee;color:var(--green);font-size:20px;text-align:center;z-index:25}
+.flowInfo,.flowBasic p,#shotCards p{font-size:13px}
+.flowInfo{margin:18px auto 30px}
+.flowBasic{margin-top:15px}
+.flowStripTitle{color:var(--muted);font-size:13px;margin-bottom:12px;line-height:2}
+.flowStripTitle b{color:#ddd;font-size:15px}
+.flowStrip{display:flex;gap:8px;overflow:auto;position:relative;padding:0 0 8px;margin-bottom:10px;scrollbar-width:thin}
+.flowStrip button,.standalone .flowStrip button{background:#1d2128;flex:0 0 122px;display:flex;flex-direction:column;gap:6px;padding:6px 6px 4px;border-radius:10px;color:var(--muted);font-size:11px}
+.flowStrip img{width:108px;height:64px;border-radius:5px;object-fit:contain;background:#0a0d10}
+.flowStrip button[aria-pressed=true]{color:var(--green);background:#1e3832;border-color:var(--green)}
+.photoLayout.withEdit{display:grid;grid-template-columns:minmax(0,1fr) minmax(445px,.89fr);gap:16px}
+.photoLayout section{padding:20px}
+.shotPanel time,.savePhoto{color:var(--muted);font-size:12px}
+.savePhoto:hover{color:var(--green)}
+.flowImage,.standalone .flowImage{width:100%;height:clamp(225px,38vh,485px);padding:0;position:relative;margin:13px 0;background:#0d1014;border:1px solid #30353d;cursor:zoom-in}
+.standalone .flowImage{height:clamp(145px,26vh,300px)}
+.flowImage img{width:100%;height:100%;object-fit:contain;border-radius:9px}
+.flowImage span{position:absolute;bottom:8px;right:8px;padding:8px;color:white;background:#101216df;border:1px solid #4e5666;border-radius:6px;display:flex}
+.flowPrice{display:grid;grid-template-columns:1fr 1fr auto;gap:12px;margin-top:18px;align-items:end}
+.flowPrice label,.flowPrice>div{min-width:0;color:var(--muted);font-size:13px}
+#price{color:var(--green);font-size:21px;display:block;padding:9px 0 4px}
+.flowPrice input,#photoNote{display:block;width:100%;margin-top:7px;background:#101318;border:1px solid #343c48;border-radius:8px;color:var(--ink);font:14px/1.45 Open,Arial,sans-serif;padding:10px;resize:vertical}
+#photoNote:focus{outline:1px solid var(--green)}
+#photoViewer{width:min(560px,96vw);max-width:98vw;max-height:96vh}
+#photoViewer:has(.photoFull){width:96vw;padding:14px}
+.photoFull{overflow:auto;height:calc(93vh - 90px);margin-top:12px}
+.photoFull img{display:block;width:100%;height:100%;object-fit:contain}
+.photoFull.pixel img{width:auto;height:auto}
+#toast.failed{background:#ffcdce}
+.shotFormat{margin:16px 0}
+.shotSlots{display:flex;gap:18px}
+.shotSlots>div>div{display:flex;gap:6px;margin-top:6px}
+.shotSlots button{background:#111419;border:1px dashed #475064;padding:0;width:clamp(32px,3.6vw,50px);aspect-ratio:.8}
+.shotSlots button:not(:disabled){background:#282f39;border:1px solid #495466}
+.shotSlots .mini,.shotDeck .mini{margin:0;font-size:15px;display:inline-flex;flex-direction:column;gap:1px;line-height:1.1}
+.pickHint{margin:15px 0 9px;color:var(--muted);font-size:13px}
+.shotDeck{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:4px}
+.shotDeck button{height:47px;border-radius:6px;padding:0}
+.shotDeck button:disabled{opacity:.28}
+.shotDeck button:hover:not(:disabled){border-color:var(--green)}
+@media(max-width:995px){
+ .photoLayout.withEdit{grid-template-columns:1fr}
+ .openShots kbd{display:none}
+ .top{flex-wrap:wrap}
+ .shotSlots button{width:min(10vw,56px)}
+ .flowImage{height:clamp(160px,34vh,340px)}
+}
+@media(max-width:730px){
+ .top>.row{flex-wrap:wrap}
+ .openShots{font-size:13px;padding:8px}
+ .photoLayout section{padding:14px}
+ .flowPrice{gap:7px}
+ .flowPrice label,.flowPrice>div{font-size:12px}
+ .flowPrice input{padding:8px}
+ .flowStripTitle{gap:4px}
+ .shotSlots{gap:12px}
+ .shotDeck{gap:2px}
+ .shotDeck button{height:40px;border-radius:4px}
+ .shotDeck .mini{font-size:12px}
+ .shotDeck .mini svg{width:12px}
+ #price{font-size:17px}
+ .flowTop .row{gap:10px;font-size:13px}
+}
+@media(max-width:380px){
+ .shotSlots>div>div{gap:3px}
+ .flowPrice label,.flowPrice>div{font-size:11px}
+ .flowTop .row button{padding:8px}
+ .standalone .flowTop{gap:5px}
+}
 </style>
 <!--
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
@@ -756,8 +846,9 @@ Open Sans subset for RiverLab, Latin and Cyrillic glyphs only.
 <nav></nav><button id="help" class="flat"></button>
 </div></header>
 <main class="wrap"></main>
-<footer class="wrap"><span>RiverLab 0.4.0 · NL Hold’em</span><span>Расчёты выполняются на вашем устройстве</span></footer>
+<footer class="wrap"><span>RiverLab 0.5.0 · NL Hold’em</span><span>Расчёты выполняются на вашем устройстве</span></footer>
 <dialog id="modal"></dialog>
+<dialog id="photoViewer"></dialog>
 <div id="toast" role="status"></div>
 <script>(()=>{ // Each card is four times its rank index plus its suit index.
 function mathFactory() {
@@ -1432,6 +1523,7 @@ if(typeof module!=='undefined')module.exports=scenarioFactory;
 const $=s=>document.querySelector(s);
 const P=Poker;
 const paths={
+  picture:'M3 6Q3 4 5 4H19Q21 4 21 6V18Q21 20 19 20H5Q3 20 3 18ZM3 17L9 11L14 16L17 13L21 17M14 9a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0-2.6 0',
   bank:'M4 5h15V3L4 5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h17V7H4m17 4h-6v6h6m-3-3h-1',
   stats:'M4 20v-7m5 7V3m5 17V8m5 12V5',
   upload:'M12 16V3M6 9l6-6 6 6M3 16v5h18v-5',
@@ -1534,6 +1626,7 @@ function notify(message){
   notify.timer=setTimeout(()=>$('#toast').className='',3000);
 }
 const tips={
+ photos:['Скриншоты и Flow','Сделайте снимок выделенной области (Win + Shift + S) и вставьте его в окно (Ctrl + V). Для разбора укажите карты и суммы вручную. Снимки хранятся локально и не попадают в CSV. Пока открыт PokerStars, закройте полный анализатор. Для заметок предусмотрено отдельное приложение Flow.'],
  eq:['Эквити и диапазоны','Эквити — средняя доля банка при вскрытии. Против одного игрока это вероятность победы плюс половина вероятности дележа. Каждая доступная комбинация соперника в выбранном диапазоне равновероятна. Карты на руках и на столе исключаются. Нажмите на рубашки, чтобы задать конкретную руку.'],
  ev:['Цена колла','Банк P указан до ставки B. После колла в банке P + 2B. Шансы банка равны B / (P + 2B). EV колла в больших блайндах (BB) равняется эквити × (P + 2B) − B. Фолд имеет EV 0 относительно текущего решения. Если в банке 10 BB и соперник ставит 5 BB, нужно 5 / 20 = 25% эквити. При рейке из итогового банка вычитается комиссия с учётом лимита. Ставка, которую не уравняли, в комиссию не входит. Рейзы и последующие ставки исключены.'],
  icm:['Турниры и ICM','Модель ICM переводит стеки в ожидаемые выплаты. Шанс первого места равен доле фишек. Для каждого следующего места учитываются все возможные наборы победителей и оставшиеся фишки. Поддерживается от 2 до 10 стеков. Для каждого исхода вычисляем выплату и сравниваем с фолдом. Порог эквити учитывает текущую вероятность дележа. В турнире возможен прибыльный по фишкам, но убыточный по деньгам колл. Баунти и разница в уровне игры не учтены.'],
@@ -2478,6 +2571,259 @@ function runAudit(){
   worker.postMessage({hands,keys:group.keys});
 }
 
+// Flow is also shipped as an independent notebook. No solver, hand history
+// parser, capture APIs or integration with a game client are needed here.
+function createFlow({open,edit}={}){
+  const one=s=>document.querySelector(s);
+  const root=one('main'),viewer=one('#photoViewer');
+  const symbol=(name,size=19)=>`<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${{
+    picture:'M3 6Q3 4 5 4H19Q21 4 21 6V18Q21 20 19 20H5Q3 20 3 18ZM3 17L9 11L14 16L17 13L21 17M14 9a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0-2.6 0',
+    zoom:'M4 10V4H10M14 4H20V10M20 14V20H14M10 20H4V14',plus:'M12 4V20M4 12H20',
+    trash:'M4 6H20M6 6L7 21H17L18 6M9 6V3H15V6M10 10V17M14 10V17',
+    save:'M12 3V16M6 10L12 16L18 10M3 17V21H21V17',close:'M5 5L19 19M5 19L19 5',
+    pin:'M15 3L21 9M16 4L8 10H4L14 20V16L20 8M9 15L3 21'
+  }[name]}"/></svg>`;
+  const date=t=>new Date(t).toLocaleString('ru-RU',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+  let db,selected,version=0,urls=[],timer,pinned=false,active=false;
+  const changes=typeof BroadcastChannel==='function'?new BroadcastChannel('riverlab-flow'):null;
+  const input=document.createElement('input');
+  input.type='file';input.hidden=true;input.multiple=true;input.id='flowFiles';input.accept='image/png,image/jpeg,image/webp';
+  document.body.append(input);
+  function status(msg,bad=false){
+    const box=one('#toast');
+    box.textContent=msg;box.className=bad?'shown failed':'shown';
+    clearTimeout(timer);timer=setTimeout(()=>box.className='',bad?6500:2600);
+  }
+  async function database(){
+    if(db)return db;
+    db=await new Promise((resolve,reject)=>{
+      const req=indexedDB.open('riverlab-flow',1);
+      req.onupgradeneeded=()=>req.result.createObjectStore('shots',{keyPath:'id',autoIncrement:true});
+      req.onerror=()=>reject(req.error);
+      req.onsuccess=()=>resolve(req.result);
+    });
+    db.onversionchange=()=>{db.close();db=null;};
+    return db;
+  }
+  async function transaction(mode,work){
+    const base=await database();
+    return new Promise((resolve,reject)=>{
+      const tx=base.transaction('shots',mode),store=tx.objectStore('shots');
+      const result=work(store);
+      tx.oncomplete=()=>resolve(result.result);
+      tx.onabort=()=>reject(tx.error);
+    });
+  }
+  function error(){
+    status('Не удалось открыть или сохранить снимки. Проверьте свободное место и разрешения хранилища.',true);
+  }
+  async function update(id,values){
+    try{
+      const row=await transaction('readwrite',s=>{
+        const req=s.get(id);
+        req.onsuccess=()=>{if(req.result)s.put({...req.result,...values});};
+        return req;
+      });
+      if(!row){status('Снимок удалён в другом окне.',true);return false;}
+      changes?.postMessage(id);
+      return true;
+    }catch{error();return false;}
+  }
+  function release(){
+    version++;active=false;
+    urls.forEach(u=>URL.revokeObjectURL(u));urls=[];
+    if(viewer.open)viewer.close();
+  }
+  function url(file){
+    const u=URL.createObjectURL(file);urls.push(u);return u;
+  }
+  async function add(files){
+    let failed=0,added=0,last;
+    for(const f of files){
+      if(!['image/png','image/jpeg','image/webp'].includes(f.type)||!f.size||f.size>16*1024*1024){failed++;continue;}
+      let bitmap,thumb;
+      try{
+        bitmap=await createImageBitmap(f);
+        if(bitmap.width*bitmap.height>25000000){failed++;continue;}
+        const canvas=document.createElement('canvas');
+        canvas.width=168;canvas.height=100;
+        const k=Math.min(canvas.width/bitmap.width,canvas.height/bitmap.height);
+        const w=bitmap.width*k,h=bitmap.height*k;
+        canvas.getContext('2d').drawImage(bitmap,(168-w)/2,(100-h)/2,w,h);
+        thumb=canvas.toDataURL('image/jpeg',.78);
+      }catch{failed++;continue;}
+      finally{bitmap?.close();}
+      try{
+        last=await transaction('readwrite',s=>s.add({image:f.slice(0,f.size,f.type),thumb,time:Date.now(),note:'',pot:'',bet:''}));
+        added++;
+      }catch{error();break;}
+    }
+    if(added){
+      selected=last;changes?.postMessage(last);
+      if(active)await render();else open?.();
+    }
+    if(failed)status(`Пропущено ${failed}. Нужен PNG, JPG или WebP до 16 МБ и 25 Мп.`,true);
+    else if(added===files.length)status(`Сохранено в Flow · ${added}`);
+  }
+  function choose(){input.value='';input.click();}
+  input.onchange=()=>add([...input.files]);
+  function allowed(){return !document.querySelector('dialog[open]');}
+  document.addEventListener('paste',e=>{
+    if(!allowed()||!e.clipboardData?.files.length)return;
+    e.preventDefault();add([...e.clipboardData.files]);
+  });
+  document.addEventListener('dragover',e=>{
+    if(!e.dataTransfer.types.includes('Files'))return;
+    e.preventDefault();
+    if(allowed())document.body.classList.add('dropping');
+  });
+  document.addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('dropping');});
+  document.addEventListener('drop',e=>{
+    document.body.classList.remove('dropping');e.preventDefault();
+    if(allowed()&&e.dataTransfer.files.length)add([...e.dataTransfer.files]);
+  });
+  const photoBtn=()=>`<button class="primary" id="pickPhoto">${symbol('plus')}Загрузить</button>`;
+  function odds(){
+    const pot=Number(one('#flowPot').value),bet=Number(one('#flowBet').value);
+    const valid=pot>0&&bet>0&&pot<=1e6&&bet<=1e6;
+    one('#price').textContent=valid?(100*bet/(pot+2*bet)).toFixed(1).replace('.',',')+'%':'—';
+    return valid?{pot,bet}:null;
+  }
+  function amounts(row){
+    return `<div class="flowPrice"><label>Банк до ставки<input id="flowPot" type="number" step="any" min="0" placeholder="BB" value="${esc(row.pot)}"></label>
+      <label>Ставка соперника<input id="flowBet" type="number" step="any" min="0" placeholder="BB" value="${esc(row.bet)}"></label>
+      <div>Шансы банка<b id="price">—</b></div></div>`;
+  }
+  function wireAmounts(row){
+    for(const [id,key] of [['#flowPot','pot'],['#flowBet','bet']]){
+      one(id).oninput=e=>{odds();if(row)update(row.id,{[key]:e.target.value});};
+    }
+    odds();
+  }
+  function zoom(image){
+    viewer.innerHTML=`<div class="between"><button id="actual">Исходный размер</button><button id="hidePhoto">${symbol('close')}Закрыть</button></div><div class="photoFull"><img src="${image}" alt="Снимок крупным планом"></div>`;
+    one('#hidePhoto').onclick=()=>viewer.close();
+    one('#actual').onclick=e=>{e.target.textContent=one('.photoFull').classList.toggle('pixel')?'Вписать':'Исходный размер';};
+    viewer.showModal();
+  }
+  function remove(row){
+    viewer.innerHTML=`<h2>Удалить снимок с заметкой?</h2><p>Исходный файл на диске останется.</p><div class="row"><button id="declineDelete">Отмена</button><button class="bad" id="confirmDelete">Удалить</button></div>`;
+    one('#declineDelete').onclick=()=>viewer.close();
+    one('#confirmDelete').onclick=async()=>{
+      try{
+        await transaction('readwrite',s=>s.delete(row.id));
+        changes?.postMessage(row.id);viewer.close();selected=null;render();
+      }catch{error();}
+    };viewer.showModal();
+  }
+  async function render(){
+    release();active=true;
+    const token=version;
+    const bar=edit?'<a class="flowBack" href="#analysis">← К анализу</a>':
+      window.riverDesktop?`<button id="pinPhoto" aria-pressed="${pinned}">${symbol('pin',16)}Поверх окон</button>`:'';
+    root.innerHTML=`<div class="top flowTop"><h1>${edit?'Скриншоты':'Flow'}</h1><div class="row">${bar}${photoBtn()}</div></div>
+      <div id="flowBox"></div>`;
+    one('#pickPhoto').onclick=choose;
+    if(one('#pinPhoto'))one('#pinPhoto').onclick=e=>{
+      pinned=!pinned;window.chrome.webview.postMessage(pinned?'pin':'unpin');
+      e.currentTarget.setAttribute('aria-pressed',String(pinned));
+    };
+    let rows;
+    try{rows=(await transaction('readonly',s=>s.getAll())).reverse();}
+    catch{error();return;}
+    if(token!==version)return;
+    const row=rows.find(x=>x.id===selected)||rows[0];
+    const box=one('#flowBox');
+    const hint=`<span><kbd>Win</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> &nbsp;→&nbsp; <kbd>Ctrl</kbd> + <kbd>V</kbd></span>`;
+    if(!row){
+      box.innerHTML=`<button class="flowDrop" id="emptyUpload">${symbol('picture',46)}<strong>Перетащите снимок сюда</strong>
+        ${hint}<span>Или выберите PNG, JPG или WebP до 16 МБ</span></button>
+        ${!edit?`<section class="flowBasic"><h2>Шансы банка</h2>${amounts({pot:'',bet:''})}<p>Введите суммы в BB. Расчёт учитывает одну ставку без рейка.</p></section>`:''}`;
+      one('#emptyUpload').onclick=choose;
+      if(!edit)wireAmounts(null);
+    }else{
+      selected=row.id;
+      const image=url(row.image);
+      box.innerHTML=`<div class="between flowStripTitle"><b>Входящие · ${rows.length}</b>${hint}</div>
+      <div class="flowStrip">${rows.map(x=>`<button data-shot="${x.id}" aria-pressed="${x===row}"><img alt="" src="${x.thumb}"><span>${x.opened?'✓ ':''}№ ${x.id} · ${date(x.time).slice(-8)}</span></button>`).join('')}</div>
+      <div class="photoLayout ${edit?'withEdit':''}"><section class="shotPanel">
+        <div class="between"><h2>${symbol('picture')}Снимок № ${row.id}</h2><div class="row">
+        <a class="savePhoto" href="${image}" download="RiverLab-${row.id}.${row.image.type.split('/')[1]}" aria-label="Скачать снимок" title="Скачать">${symbol('save')}</a>
+        <button id="deletePhoto" aria-label="Удалить снимок" class="flat">${symbol('trash')}</button></div></div>
+        <button class="flowImage" aria-label="Увеличить снимок"><img alt="Снимок раздачи" src="${image}"><span>${symbol('zoom',17)}</span></button>
+        <div class="between"><label for="photoNote">Заметка</label><time>${date(row.time)}</time></div>
+        <textarea rows="2" maxlength="1000" id="photoNote" placeholder="Например, турнир · баббл · 18 BB">${esc(row.note)}</textarea>
+        ${edit?'':amounts(row)}
+        </section>${edit?'<section id="photoEdit"></section>':''}</div>`;
+      const strip=one('.flowStrip');
+      strip.scrollLeft=strip.querySelector('[aria-pressed=true]').offsetLeft-strip.clientWidth/2+55;
+      strip.onclick=e=>{const b=e.target.closest('[data-shot]');if(b){selected=+b.dataset.shot;render();}};
+      one('#deletePhoto').onclick=()=>remove(row);
+      one('.flowImage').onclick=()=>zoom(image);
+      one('#photoNote').oninput=e=>update(row.id,{note:e.target.value});
+      if(edit){
+        one('#photoEdit').innerHTML=`<h2>Разбор снимка</h2>${amounts(row)}<div id="shotCards"></div>`;
+        edit(row,{odds,update:values=>update(row.id,values),status});
+      }
+      wireAmounts(row);
+    }
+    box.insertAdjacentHTML('beforeend',`<p class="flowInfo">${edit?'Для разбора закройте клиент PokerStars.':'Только ручной ввод. Закройте клиент PokerStars перед запуском полного RiverLab.'} Снимки и заметки хранятся локально. Выделяйте только нужную область без личных данных.</p>`);
+  }
+  if(changes)changes.onmessage=()=>{
+    if(!active||one('#flowUpdate'))return;
+    const button=document.createElement('button');button.id='flowUpdate';button.textContent='Обновить снимки';
+    button.onclick=()=>{selected=null;render();};
+    one('.flowTop').append(button);
+  };
+  return {render,release,choose,show(id){selected=id;open?.();}};
+}
+
+// Only the review application includes this editor. Card values are confirmed
+// by the player. Live Flow has neither this code nor a poker engine.
+function editShot(row,{odds,update,status}){
+  const cards=(row.cards||[]).slice();
+  let tournament=!!row.mtt;
+  const box=$('#shotCards');
+  function draw(){
+    const enough=[2,5,6,7].includes(cards.length);
+    const prompt=cards.length<2?'Укажите две карты на руках':cards.length===2?'Префлоп или добавьте флоп':cards.length<5?'Заполните три карты флопа':street(cards.length-2);
+    const slots=(start,len)=>Array.from({length:len},(_,i)=>{
+      const n=start+i;
+      return `<button data-slot="${n}" aria-label="Карта ${n+1}" ${n>=cards.length?'disabled':''}>${cards[n]==null?'·':short(cards[n])}</button>`;
+    }).join('');
+    box.innerHTML=`<div class="between shotFormat"><label>Формат</label><div class="segments"><button class="${!tournament?'selected':''}" data-type="0">Кэш</button><button class="${tournament?'selected':''}" data-type="1">Турнир</button></div></div>
+    <div class="shotSlots"><div><label>Ваша рука</label><div>${slots(0,2)}</div></div><div><label>Борд</label><div>${slots(2,5)}</div></div></div>
+    <div class="between pickHint"><span>${prompt}</span><button class="flat" id="undoShot" ${!cards.length?'disabled':''}>${icon('undo',15)}Назад</button></div>
+    <div class="shotDeck">${[0,1,2,3].map(s=>Array.from({length:13},(_,i)=>{
+      const c=(12-i)*4+s;
+      return `<button data-pick="${c}" aria-label="${rank(c)} ${suitNames[s]}" ${cards.includes(c)||cards.length>=7?'disabled':''}>${short(c)}</button>`;
+    }).join('')).join('')}</div>
+    <p>Нажмите на карты в колоде по порядку. ${tournament?'После переноса проверьте стеки и выплаты ICM.':'После переноса задайте диапазон соперника и условия рейка.'}</p>
+    <button class="primary full" id="analyzeShot" ${enough?'':'disabled'}>Открыть в анализе ${icon('next')}</button>`;
+  }
+  draw();
+  box.onclick=async e=>{
+    const b=e.target.closest('button');if(!b||b.disabled)return;
+    const {pick,slot,type}=b.dataset;
+    if(b.id==='analyzeShot'){
+      const amounts=odds();
+      if(!amounts){status('Укажите банк до ставки и размер ставки в BB.',true);return;}
+      const next={...defaults(),...amounts,hero:cards.slice(0,2),board:cards.slice(2),mtt:tournament,shot:row.id};
+      if(tournament){next.stacks=[0,0];next.prizes=[0,0];}
+      if(!await update({cards:[...cards],mtt:tournament,opened:true}))return;
+      review=null;graph=0;openGame(next);
+      return;
+    }
+    if(type!=null)tournament=!!+type;
+    else if(pick!=null)cards.push(+pick);
+    else if(slot!=null)cards.splice(+slot,1);
+    else if(b.id==='undoShot')cards.pop();
+    draw();update({cards:[...cards],mtt:tournament});
+  };
+}
+const shots=createFlow({open:()=>location.hash='flow',edit:editShot});
+
 const modes={analysis:'Анализ',trainer:'Тренажёр',solver:'Солвер',stats:'Статистика',bank:'Банкролл',history:'История'};
 const main=$('main'), modal=$('dialog');
 const base={pot:12,bet:6,rake:0,cap:0,mtt:false,stacks:[20,32,8],prizes:[500,300,200]};
@@ -2491,16 +2837,18 @@ const modeBar=g=>segments(['Кэш','Турнир'],+g.mtt,'mode');
 const saveButton=()=>btn('Сохранить','save','save','primary');
 function render(){
   const routeName=location.hash.slice(1);
-  page=Object.hasOwn(modes,routeName)||['turn','push','library'].includes(routeName)?routeName:'analysis';
-  const tab=['turn','push'].includes(page)?'solver':page==='library'?'trainer':page;
+  page=Object.hasOwn(modes,routeName)||['turn','push','library','flow'].includes(routeName)?routeName:'analysis';
+  if(page!=='flow')shots.release();
+  const tab=page==='flow'?'analysis':['turn','push'].includes(page)?'solver':page==='library'?'trainer':page;
   if(page!=='analysis')review=null;
   if(page!=='trainer')drill=null;
   $('nav').innerHTML=Object.entries(modes).map(([k,v])=>`<a href="#${k}" class="${k===tab?'current':''}">${icon(k)}${v}</a>`).join('');
-  ({analysis,trainer,solver,stats,bank,turn:lab,push:lab,library,history:historyView})[page]();
+  ({analysis,trainer,solver,stats,bank,flow:shots.render,turn:lab,push:lab,library,history:historyView})[page]();
 }
 function analysis(){
   const g=game;
-  main.innerHTML=top('Анализ раздачи',btn('Примеры','examples','trainer','flat')+btn('Случайная','random','shuffle')+saveButton())+`
+  main.innerHTML=top('Анализ раздачи','<a href="#flow" class="openShots" title="Ctrl+V">'+icon('picture')+'Скриншоты <kbd>Ctrl+V</kbd></a>'+btn('Примеры','examples','trainer','flat')+btn('Случайная','random','shuffle')+saveButton())+`
+    ${g.shot?`<div class="between fromPhoto">${btn('К снимку № '+g.shot,'backPhoto:'+g.shot,'picture','flat')}<span>${g.mtt?'Введите все стеки и выплаты за места. ':''}Проверьте диапазон соперника перед разбором.</span></div>`:''}
     ${review?`<div class="call neutral replay">${icon('history')}<div><b>${review.demo?'Учебный пример':review.mtt?'Турнир':'Кэш'} · ${review.pos} · Ваше действие — ${review.call?'колл':'фолд'}</b>
     <p>Решение на момент ставки. Выберите предполагаемый диапазон соперника. Расчёт ведётся в BB без будущих ставок, рейка и ICM.</p></div>${btn('К статистике','backStats')}</div>`:''}
     <div class="layout">
@@ -2806,6 +3154,7 @@ function handle(action){
     case 'retryDrill':startDrills(drill.wrong,drill.range);trainer();break;
     case 'statHelp':statHelp();break;
     case 'replay':replay(v);break;
+    case 'backPhoto':shots.show(n);break;
     case 'backStats':location.hash='stats';break;
     case 'list':listPage=n;renderHands(selectedHands().filter(h=>positionFilter==='Все'||h.pos===positionFilter));$('#played').scrollIntoView();break;
     case 'clearHands':showDialog('Удалить импортированные раздачи?',`<p>Будут удалены импортированные руки и рассчитанные по ним кэш-результаты. Сохранённые сценарии и введённые вручную итоги останутся.</p>${btn('Удалить все раздачи','removePlayed','trash')}`);break;
@@ -2831,7 +3180,7 @@ function handle(action){
       const a=deal(7);
       if(page==='turn')turnGame.board=a.slice(2,6);
       else if(page==='solver')river.board=a.slice(2);
-      else {game.hero=a.slice(0,2);game.board=a.slice(2,2+game.board.length);game.exact=null;}
+      else {delete game.shot;game.hero=a.slice(0,2);game.board=a.slice(2,2+game.board.length);game.exact=null;}
       applyChanges();break;
     }
     case 'clear':review=null;game.board=[];render();break;
