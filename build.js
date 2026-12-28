@@ -1,7 +1,7 @@
 const fs=require('node:fs');
 const read=path=>fs.readFileSync(path,'utf8');
 let style=['Regular','Semibold','Bold'].map((font,i)=>`@font-face{font-family:Open; font-weight:${[400,600,700][i]};src:url(data:font/woff;base64,${fs.readFileSync('assets/'+font+'.woff').toString('base64')}) format("woff")}`).join('\n');
-const js=['math','solver','records','scenarios','ui','stats','drills','ledger','rooms','turn','push','workbench','library','review','flow','recognize','shot','field','risk','insights','studio','app'].map(file=>read('src/'+file+'.js')).join('\n');
+const js=['math','solver','records','scenarios','ui','stats','drills','ledger','rooms','turn','push','workbench','library','audit','review','flow','recognize','reader','scan','shot','field','risk','insights','studio','app'].map(file=>read('src/'+file+'.js')).join('\n');
 function bundle(file,script){
 let html=read(file).replace('/*STYLE*/',()=>style+read('src/style.css')+read('src/flow.css')+(file==='src/index.html'?read('src/studio.css'):'')).replace('/*APP*/',()=>script);
 html=html.replace('</head>',()=>`<!--\n${read('assets/NOTICE')}\n${read('assets/LICENSE')}\n-->\n</head>`);

@@ -691,6 +691,50 @@ kbd{font:600 12px Open,Arial,sans-serif;background:#252b34;color:#d5dae4;border:
 #insights .fan{display:block}
 #insights .fieldMap button:disabled{opacity:.45}
 @media(max-width:875px){#insights .solverDetail{grid-template-columns:minmax(0,1fr);gap:0}}
+
+.practiceCard,.auditLine,.auditPager,#audit>.between{flex-wrap:wrap}
+.practiceCard{background:#152a26;border:1px solid #285348;border-radius:12px;padding:14px 18px;margin:10px 0;font-size:13px;color:#adc6c0}
+.practiceCard b{color:var(--ink);font-size:16px}
+.practiceCard span b{color:var(--green);display:block}
+.auditPager{margin:16px 0 0}
+#auditDetail details{margin:0;padding:0;border:0}
+#auditDetail details div{color:var(--muted);margin-top:4px}
+#audit select{max-width:100%}
+
+#scanPhoto{margin-top:16px;background:#173630;color:var(--green);border-color:#29564b}
+#photoViewer:has(.scanLayout){width:min(1260px,97vw);padding:20px;color:var(--ink)}
+.scanLayout{display:grid;grid-template-columns:minmax(0,1fr) 305px;gap:22px;margin-top:18px}
+.scanLayout>div{min-width:0}
+.scanLayout button,.scanLayout select,.scanLayout input{font-size:13px;padding:8px 10px}
+.scanLayout input{width:104px;background:#11151a;border:1px solid #363c46;border-radius:8px}
+.scanLayout input[type=checkbox]{accent-color:var(--green);width:auto;margin:0 6px 0 0}
+.scanLayout .scanOption{display:flex;align-items:center;margin-top:12px}
+.scanLayout button:disabled{opacity:.4}
+.scanLayout p,.scanLayout label,.scanBar,#scanStatus{font-size:13px}
+.scanBar{flex-wrap:wrap;gap:7px}
+.scanBar b,#scanStatus{color:var(--green)}
+#scanFrame{display:grid;place-items:safe center;overflow:auto;max-height:58vh;min-height:210px;background:#0d1115;border-radius:10px;margin:14px 0}
+#scanSurface{position:relative;touch-action:none;user-select:none;cursor:crosshair;width:100%;min-width:0}
+#scanSurface img{display:block;width:100%;pointer-events:none}
+#scanSurface.large{width:200%;min-width:1000px}
+#scanZones span{position:absolute;border:2px solid var(--green);box-shadow:0 0 0 1px #08101d88}
+#scanZones b{position:absolute;top:-3px;left:-15px;background:var(--green);color:#132421;font-size:11px;padding:0 3px;border-radius:3px}
+#scanZones .focus{border-color:var(--yellow)}
+#scanZones .focus b{background:var(--yellow)}
+#scanRows{margin:14px 0}
+.scanRow:not([hidden]){display:grid;grid-template-columns:1fr 104px;gap:6px;margin-bottom:5px}
+.scanRow button{justify-content:flex-start;background:transparent;border:1px solid transparent}
+.scanRow span{color:#b4bbc6;font-size:12px;padding:1px 6px;background:#292e38;border-radius:5px}
+.scanRow button[aria-pressed=true]{color:var(--green);border-color:#335b50;background:#15332d}
+.scanRow.unclear :is(input,select){border-color:var(--yellow)}
+.scanRow select{padding:4px 10px;font-size:16px;font-weight:600}
+@media(max-width:880px){
+  .scanLayout{grid-template-columns:minmax(0,1fr);gap:14px}
+  #photoViewer:has(.scanLayout){padding:12px}
+  #scanFrame{min-height:100px}
+  .scanLayout button{font-size:12px;padding:7px}
+  .scanLayout .between{flex-wrap:wrap}
+}
 </style>
 <!--
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
@@ -935,7 +979,7 @@ Open Sans subset for RiverLab, Latin and Cyrillic glyphs only.
 <nav></nav><button id="help" class="flat"></button>
 </div></header>
 <main class="wrap"></main>
-<footer class="wrap"><span>RiverLab 0.6.0 · NL Hold’em</span><span>Расчёты выполняются на вашем устройстве</span></footer>
+<footer class="wrap"><span>RiverLab 0.7.0 · NL Hold’em</span><span>Расчёты выполняются на вашем устройстве</span></footer>
 <dialog id="modal"></dialog>
 <dialog id="photoViewer"></dialog>
 <div id="toast" role="status"></div>
@@ -2629,6 +2673,50 @@ function rangeAction(key,v){
   }
 }
 
+// Only the information available at the original decision enters the model.
+// Preset comparisons are sensitivity checks, not a probability distribution.
+function evaluateSpots(hands,keys,P,progress=()=>{}){
+  const models=[keys,...P.presets.slice(1).map(r=>r.keys)];
+  return hands.map((h,i)=>{
+    const {board,pot,bet,call}=h.spot,cache=new Map();
+    const values=models.map(range=>{
+      const key=range.join(' ');
+      if(cache.has(key))return cache.get(key);
+      const g={hero:h.hero,board,pot,bet,keys:range};
+      try{
+        const ev=P.decision(g,P.analyze(g)).ev;
+        cache.set(key,ev);
+        return ev;
+      }catch{return null;}
+    });
+    progress((i+1)/hands.length);
+    const ev=values[0];
+    if(ev===null)return {id:h.id,unavailable:true};
+    const loss=v=>Math.max(0,call?-v:v);
+    const floor=values.includes(null)?null:Math.min(...values.map(loss));
+    const split=Math.min(...values)<-1e-8&&Math.max(...values)>1e-8;
+    return {id:h.id,pos:h.pos,ev,loss:loss(ev),floor,split,values};
+  });
+}
+function trainingGroups(rows){
+  const groups=new Map();
+  for(const row of rows){
+    const {board,call}=row.h.spot;
+    const street=board.length,key=street+'-'+call;
+    if(!groups.has(key))groups.set(key,{street,call,checked:0,cost:0,spots:[]});
+    const group=groups.get(key);
+    if(row.floor==null)continue;
+    group.checked++;
+    if(row.floor>1e-8){
+      group.spots.push(row);
+      group.cost+=row.floor;
+    }
+  }
+  return [...groups.values()].filter(x=>x.spots.length>=2)
+    .sort((a,b)=>b.cost-a.cost).map(x=>({...x,spots:x.spots.sort((a,b)=>b.floor-a.floor)}));
+}
+if(typeof module!=='undefined')module.exports={evaluateSpots,trainingGroups};
+
 let depthFilter=0,opponent='',profilePage=0,auditJob=null,auditRows=[],auditRange=2;
 const opponentName=id=>'Игрок '+String(id).slice(0,8).toUpperCase();
 function aliasSalt(){
@@ -2673,22 +2761,9 @@ function auditPanel(hands){
   const count=hands.filter(h=>h.spot).length;
   if(!count)return '';
   return `<section id="audit"><div class="between">${heading('Проверка решений','analysis')}<small>До ${Math.min(100,count)} последних рук</small></div>
-    <p>Сравните ваши коллы и фолды после флопа с одной моделью диапазона. Расчёт в BB без будущих ставок, рейка и ICM. Упущенное EV зависит от выбранного диапазона.</p>
+    <p>Сравните ваши коллы и фолды после флопа с выбранным диапазоном и тремя контрольными диапазонами. Расчёт в BB без будущих ставок, рейка и ICM. Упущенное EV зависит от выбранного диапазона.</p>
     <div class="between"><label>Диапазон соперника <select name="auditRange">${[...P.presets,...ranges].map((r,i)=>`<option value="${i}" ${i===auditRange?'selected':''}>${rangeLabel(r)}</option>`).join('')}</select></label>${btn('Проверить решения','auditStart','play','primary')}</div>
     <div id="auditReport"></div></section>`;
-}
-function evaluateSpots(hands,keys,P,progress=()=>{}){
-  const rows=[];
-  for(const h of hands){
-    const {board,pot,bet,call}=h.spot;
-    const g={hero:h.hero,board,pot,bet,keys};
-    try{
-      const result=P.analyze(g),d=P.decision(g,result);
-      rows.push({id:h.id,pos:h.pos,ev:d.ev,loss:Math.max(0,d.ev)-(call?d.ev:0)});
-    }catch{rows.push({id:h.id,unavailable:true});}
-    progress(rows.length/hands.length);
-  }
-  return rows;
 }
 function cancelAudit(){
   auditJob?.terminate();auditJob=null;
@@ -2705,7 +2780,7 @@ function runAudit(){
   box.innerHTML=`<p>Проверяю <b id="auditProgress"></b> ${btn('Остановить','auditStop','','flat')}</p>`;
   worker.onmessage=({data})=>{
     if(worker!==auditJob||!box.isConnected)return;
-    if(data.progress){$('#auditProgress').textContent=pct(data.progress,0);return;}
+    if(data.progress!=null){$('#auditProgress').textContent=pct(data.progress,0);return;}
     cancelAudit();
     const ids=new Map(hands.map(h=>[h.id,h]));
     auditRows=data.rows.filter(x=>!x.unavailable).sort((a,b)=>b.loss-a.loss).map(x=>({...x,h:ids.get(x.id)}));
@@ -2717,11 +2792,35 @@ function runAudit(){
         const subset=auditRows.filter(x=>x.pos===pos);
         return subset.length?pos+' '+num(subset.reduce((s,x)=>s+x.loss,0),2)+' BB ('+subset.length+')':'';
       }).filter(Boolean).join(' · ')||'—'}</p>
-      ${auditRows.slice(0,10).map(({h,loss,ev})=>`<div class="between auditLine"><span>${handText(h.hero)} · ${h.pos} · ${street(h.spot.board.length)} · ${h.spot.call?'Колл':'Фолд'}</span>
-        <span>EV колла ${signed(ev)} BB · Упущено ${num(loss,2)} BB</span>${btn('Разобрать','auditOpen:'+h.id,'','chip')}</div>`).join('')}`;
+      <div id="trainingPlan"></div><div id="auditDetail"></div>`;
+    showTrainingPlan();
+    auditDetails(0);
   };
   worker.onerror=()=>{cancelAudit();box.textContent='Не удалось рассчитать выборку.';};
   worker.postMessage({hands,keys:group.keys});
+}
+
+function showTrainingPlan(){
+  const groups=trainingGroups(auditRows);
+  const changes=auditRows.filter(x=>x.split).length;
+  $('#trainingPlan').innerHTML=`<h3>План тренировок</h3>
+    <p>Сравниваем основной диапазон с тремя вариантами «Узкий», «Средний» и «Любые две». Число решений, где выбор меняется при смене диапазона, — ${changes}. В план входят только повторные расхождения на одной улице при всех проверенных диапазонах.</p>
+    ${groups.map((g,i)=>`<div class="practiceCard between">
+      <div><b>${street(g.street)} · ${g.call?'Коллы':'Фолды'}</b>
+      <div>Расхождения · ${g.spots.length} из ${g.checked}</div></div>
+      <span>Оценка упущенного EV <b>${num(g.cost,2)} BB</b></span>
+      ${btn('Тренировка · '+g.spots.length,'drillGroup:'+i,'trainer',i?'':'primary')}</div>`).join('')||'<p>Пока нет двух похожих расхождений. Проверьте больше раздач или расширьте фильтры.</p>'}
+    ${groups.length?'<p>Для каждой руки берём наименьшую потерю EV среди моделей и складываем эти потери. Тренировка использует основной диапазон. Малая выборка не доказывает систематическую ошибку.</p>':''}`;
+}
+function auditDetails(index){
+  const rows=auditRows.slice(index,index+10);
+  $('#auditDetail').innerHTML=rows.map(({h,loss,ev,values,floor,split})=>`<div class="between auditLine">
+    <div>${handText(h.hero)} · ${h.pos} · ${street(h.spot.board.length)} · ${h.spot.call?'Колл':'Фолд'}
+      <div class="${floor>1e-8?'bad':''}">${floor==null?'Неполная проверка':split?'Зависит от диапазона':floor>1e-8?'Расхождение во всех моделях':'Нет устойчивого расхождения'}</div></div>
+    <details><summary>EV колла ${signed(ev)} BB · Упущено ${num(loss,2)} BB</summary>
+    ${values.slice(1).map((v,i)=>`<div>${P.presets[i+1].name} · ${v==null?'нет рук':signed(v)+' BB'}</div>`).join('')}</details>
+    ${btn('Разобрать','auditOpen:'+h.id,'','chip')}</div>`).join('')+
+    (auditRows.length>10?`<div class="between auditPager">${index?btn('Назад','auditPage:'+(index-10)):''} ${index+1}–${index+rows.length} из ${auditRows.length} ${index+10<auditRows.length?btn('Далее','auditPage:'+(index+10)):''}</div>`:'');
 }
 
 // Flow is also shipped as an independent notebook. No solver, hand history
@@ -2932,6 +3031,23 @@ function createFlow({open,edit}={}){
   return {render,release,choose,show(id){selected=id;open?.();}};
 }
 
+function lightBoxes(light,w,h){
+  const queue=new Int32Array(w*h),boxes=[];
+  function find(start){
+    let head=0,tail=0,x=w,y=h,right=0,bottom=0;
+    function take(i){if(light[i]){queue[tail++]=i;light[i]=0;}}
+    take(start);
+    while(head<tail){
+      const i=queue[head++],a=i%w,b=Math.floor(i/w);
+      x=Math.min(x,a);y=Math.min(y,b);right=Math.max(right,a);bottom=Math.max(bottom,b);
+      if(a>0)take(i-1);if(a<w-1)take(i+1);take(i+w);take(i-w);
+    }
+    const width=right-x+1,height=bottom-y+1;
+    if(width>=20&&width/height>.5&&width/height<.92&&tail>width*height*.58)boxes.push({x,y,width,height});
+  }
+  for(let i=0;i<light.length;i++)if(light[i])find(i);
+  return boxes;
+}
 // Read only the four-colour cards on a saved RiverLab "Analysis" screen.
 // There is no screen access here. Uncertain matches require manual entry.
 async function readLabCards(file){
@@ -2951,20 +3067,7 @@ async function readLabCards(file){
     light[i]=data[p]>210&&data[p+1]>210&&data[p+2]>210&&data[p+3]>220;
   }
   if(panel<w*h*.03||mint<25)return null;
-  const queue=new Int32Array(w*h),boxes=[];
-  function find(start){
-    let head=0,tail=0,x=w,y=h,right=0,bottom=0;
-    function take(i){if(light[i]){queue[tail++]=i;light[i]=0;}}
-    take(start);
-    while(head<tail){
-      const i=queue[head++],a=i%w,b=Math.floor(i/w);
-      x=Math.min(x,a);y=Math.min(y,b);right=Math.max(right,a);bottom=Math.max(bottom,b);
-      if(a>0)take(i-1);if(a<w-1)take(i+1);take(i+w);take(i-w);
-    }
-    const width=right-x+1,height=bottom-y+1;
-    if(width>=32&&Math.abs(width/height-.74)<.04&&tail>width*height*.61)boxes.push({x,y,width,height});
-  }
-  for(let i=0;i<light.length;i++)if(light[i])find(i);
+  const boxes=lightBoxes(light,w,h).filter(b=>b.width>=32&&Math.abs(b.width/b.height-.74)<.04);
   if(![2,5,6,7].includes(boxes.length))return null;
   const first=boxes[0];
   const hand=boxes.filter(b=>b.y-first.y<first.height*.12).sort((a,b)=>a.x-b.x);
@@ -3010,6 +3113,316 @@ async function readLabCards(file){
   return new Set(cards).size===cards.length?cards:null;
 }
 
+// Offline template matching for manually supplied screenshots. No screen or clipboard access.
+// Input regions are expressed as fractions of the image, so a layout can be reused.
+let readerTemplates;
+function makeReader(image){
+  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});
+  const factor=Math.min(1,3200/Math.max(image.naturalWidth,image.naturalHeight));
+  const W=canvas.width=Math.max(1,Math.round(image.naturalWidth*factor));
+  const H=canvas.height=Math.max(1,Math.round(image.naturalHeight*factor));
+  ctx.drawImage(image,0,0,W,H);
+  function mask({data,width:w,height:h}){
+    // Estimate the background with channel medians around the perimeter.
+    const edge=[];
+    for(let x=0;x<w;x++)edge.push(x*4,((h-1)*w+x)*4);
+    for(let y=1;y<h-1;y++)edge.push(y*w*4,((y+1)*w-1)*4);
+    const [r,g,b]=[0,1,2].map(k=>edge.map(p=>data[p+k]).sort((a,b)=>a-b)[edge.length>>1]);
+    const bits=new Uint8Array(w*h);
+    let peak=0;
+    for(let i=0;i<w*h;i++){
+      const p=i*4;
+      bits[i]=Math.max(Math.abs(data[p]-r),Math.abs(data[p+1]-g),Math.abs(data[p+2]-b));
+      peak=Math.max(peak,bits[i]);
+    }
+    const cut=Math.max(55,peak*.48);
+    for(let i=0;i<bits.length;i++)bits[i]=+(bits[i]>=cut);
+    return {w,h,bits};
+  }
+  function glyph({w,h,bits},x0=0,y0=0,x1=w,y1=h){
+    let l=w,t=h,r=-1,b=-1;
+    for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++)if(bits[y*w+x]){
+      l=Math.min(l,x);t=Math.min(t,y);r=Math.max(x,r);b=Math.max(y,b);
+    }
+    if(r<l)return null;
+    const width=r-l+1,height=b-t+1,grid=new Uint8Array(20*24);
+    // Four samples per cell reduce the effect of font hinting at small sizes.
+    for(let y=0;y<48;y++)for(let x=0;x<40;x++){
+      grid[(y>>1)*20+(x>>1)]+=bits[(t+Math.floor((y+.5)*height/48))*w+l+Math.floor((x+.5)*width/40)];
+    }
+    return {width,height,t,b,grid};
+  }
+  function runs(m,rows){
+    const list=[];
+    let active=false;
+    for(let i=0;i<(rows?m.h:m.w);i++){
+      let ink=false;
+      for(let j=0;j<(rows?m.w:m.h);j++)if(m.bits[rows?i*m.w+j:j*m.w+i]){ink=true;break;}
+      if(ink){
+        if(!active)list.push([i,i+1]);
+        else list.at(-1)[1]=i+1;
+      }
+      active=ink;
+    }
+    return list;
+  }
+  const suits='♠♥♦♣';
+  function buildTemplates(){
+    const ref=document.createElement('canvas');
+    ref.width=100;ref.height=80;
+    const pen=ref.getContext('2d',{willReadFrequently:true});
+    const templates=[];
+    for(const [font,size,suitOnly] of [['Arial',52],['Open',52],['Segoe UI',52],['Verdana',52],['Georgia',52],['Tahoma',52],['Arial',22],['Arial',34],['Arial',28],...Array.from({length:29},(_,i)=>['Arial',14+i,true])]){
+      for(const weight of ['normal','bold'])for(const c of suitOnly?suits:[...('0123456789TJQKA'+suits),'10']){
+        pen.fillStyle='white';pen.fillRect(0,0,100,80);
+        pen.fillStyle='black';pen.font=weight+' '+size+'px '+font;
+        pen.fillText(c,4,58);
+        const shape=glyph(mask(pen.getImageData(0,0,100,80)));
+        if(shape)templates.push({c,shape});
+      }
+    }
+    return templates;
+  }
+  const templates=readerTemplates??=buildTemplates();
+  function match(g,alphabet){
+    if(!g||g.height<8||g.width<3)return null;
+    const scores=new Map();
+    for(const {c,shape} of templates){
+      if(!alphabet.includes(c))continue;
+      const ratio=g.width*shape.height/(g.height*shape.width);
+      if(ratio<.52||ratio>1.6)continue;
+      let sum=0;
+      for(let i=0;i<g.grid.length;i++)sum+=Math.abs(g.grid[i]-shape.grid[i]);
+      const score=sum/(4*g.grid.length)+.11*Math.abs(Math.log(ratio));
+      const key=c==='10'?'T':c;
+      scores.set(key,Math.min(score,scores.get(key)??Infinity));
+    }
+    const [best,next]=[...scores].sort((a,b)=>a[1]-b[1]);
+    return best&&best[1]<.205&&(!next||next[1]-best[1]>.022)?best[0]:null;
+  }
+  function card(m){
+    for(const rows of [true,false]){
+      const bands=runs(m,rows);
+      if(bands.length!==2&&(rows||bands.length!==3))continue;
+      const mid=bands.at(-1)[0];
+      const a=rows?glyph(m,0,0,m.w,mid):glyph(m,0,0,mid,m.h);
+      const b=rows?glyph(m,0,mid):glyph(m,mid,0);
+      const rank=match(a,[...P.ranks,'10']),suit=match(b,suits);
+      if(rank&&suit)return P.ranks.indexOf(rank)*4+suits.indexOf(suit);
+    }
+    return null;
+  }
+  function digits(m){
+    const bands=runs(m,false);
+    if(!bands.length||bands.length>10)return null;
+    const parts=bands.map(([l,r])=>glyph(m,l,0,r,m.h));
+    const tallest=Math.max(...parts.map(g=>g.height));
+    let value='';
+    for(const g of parts){
+      if(g.height<tallest*.52&&g.width<tallest*.38&&g.t>=parts[0].t+tallest*.55){value+='.';continue;}
+      if(g.height<tallest*.75)return null;
+      const digit=match(g,'0123456789');
+      if(digit==null)return null;
+      value+=digit;
+    }
+    return /^\d{1,7}(\.\d{1,2})?$/.test(value)&&+value>0?value:null;
+  }
+  function read(rect,amount=false){
+    const [x,y,w,h]=rect.map((n,i)=>Math.round(n*(i%2?H:W)));
+    if(w<4||h<8||w*h>600000)return null;
+    const m=mask(ctx.getImageData(Math.min(x,W-w),Math.min(y,H-h),w,h));
+    return amount?digits(m):card(m);
+  }
+  function detect(){
+    const {data}=ctx.getImageData(0,0,W,H),white=new Uint8Array(W*H);
+    for(let i=0;i<white.length;i++){
+      const j=i*4;
+      white[i]=data[j]>205&&data[j+1]>205&&data[j+2]>205&&data[j+3]>215;
+    }
+    const boxes=lightBoxes(white,W,H).filter(b=>b.height>=36&&b.width<W*.37);
+    if(![2,5,6,7].includes(boxes.length))return [];
+    boxes.sort((a,b)=>b.y-a.y);
+    const hero=boxes.slice(0,2),board=boxes.slice(2);
+    if(board.length&&hero[1].y-board[0].y<board[0].height*.45)return [];
+    for(const line of [hero,board]){
+      if(line.some(b=>Math.abs(b.y-line[0].y)>b.height*.2||Math.abs(b.width-line[0].width)>b.width*.18))return [];
+      line.sort((a,b)=>a.x-b.x);
+    }
+    return [...hero,...board].map(({x,y,width:w,height:h})=>{
+      // Try the whole face, then the upper left index on illustrated decks.
+      const candidates=[[.94,.94],[.6,.66],[.46,.55],[.5,.75]].map(([rw,rh])=>[(x+.03*w)/W,(y+.03*h)/H,rw*w/W,rh*h/H]);
+      return candidates.find(rect=>read(rect)!=null)||candidates[0];
+    });
+  }
+  return {read,detect};
+}
+
+// Review-only dialog. Changing a selection never modifies the saved hand until confirmed.
+async function scanPhoto(cards,apply){
+  const viewer=$('#photoViewer'),img=$('.flowImage img');
+  try{await img.decode();}catch{return notify('Не удалось открыть снимок.');}
+  if(!img.isConnected||viewer.open)return;
+  const reader=makeReader(img),key='riverlab-layout-v1';
+  const fields=['Рука 1','Рука 2','Флоп 1','Флоп 2','Флоп 3','Тёрн','Ривер','Банк','Ставка'];
+  const icons='♠♥♦♣';
+  const codes=P.deck.slice().reverse().map(c=>`<option value="${c}">${rank(c)}${icons[c&3]}</option>`).join('');
+  let active=0,rects=[],start=null;
+  viewer.innerHTML=`<div class="between"><h2>Распознавание снимка</h2><button id="exitScan" class="flat">Закрыть ×</button></div>
+    <div class="scanLayout"><div>
+      <div class="between scanBar"><button id="findCards">Найти карты</button><button id="recallBoxes">Применить шаблон</button><button id="storeBoxes">Запомнить зоны</button></div>
+      <div id="scanFrame"><div id="scanSurface"><img src="${img.src}" draggable="false" alt="Области для распознавания"><div id="scanZones"></div></div></div>
+      <div class="between scanBar"><b id="scanTarget"></b><button id="scanZoom">Увеличить</button><button id="eraseBox" class="flat">Убрать зону</button></div>
+      <p>Выберите поле и обведите мышью номинал вместе с мастью на однотонном фоне. Для сумм выделите только цифры с десятичным разделителем, без пробелов и обозначения валюты.</p>
+      <div id="scanStatus" role="status"></div>
+    </div><div>
+      <div class="between"><b>Проверьте данные</b><select id="scanStreet" aria-label="Улица">${[0,3,4,5].map(n=>`<option value="${n+2}">${street(n)}</option>`).join('')}</select></div>
+      <div id="scanRows">${fields.map((label,i)=>`<div class="scanRow"><button data-zone="${i}"><span>${i+1}</span>${label}</button>
+        ${i<7?`<select aria-label="${label}"> <option value="">—</option>${codes}</select>`:`<input type="text" inputmode="decimal" placeholder="—" aria-label="${label}">`}
+      </div>`).join('')}</div>
+      <label class="between">Размер 1 BB<input id="scanBlind" inputmode="decimal" value="1"></label>
+      <label class="scanOption"><input type="checkbox" id="scanGross"> Банк уже включает ставку</label>
+      <p id="scanSummary"></p><button id="useScan" class="primary full">Подтвердить данные</button>
+      <p>Пустые суммы можно заполнить позже. Если суммы уже в BB, оставьте размер 1.</p>
+    </div></div>`;
+  viewer.showModal();
+  const surface=$('#scanSurface'),side=$('#scanStreet'),info=$('#scanStatus');
+  const rows=[...viewer.querySelectorAll('.scanRow')],inputs=rows.map(r=>r.lastElementChild);
+  const count=()=>+side.value;
+  const ids=()=>fields.map((_,i)=>i).filter(i=>i<count()||i>=7);
+  const visible=i=>i<count()||i>=7;
+  const blind=$('#scanBlind'),gross=$('#scanGross');
+  const note=s=>info.textContent=s;
+  const number=s=>/^\d+(?:[.,]\d+)?$/.test(s.trim())?Number(s.replace(',','.')):NaN;
+  const setStreet=n=>side.value=String(n<=2?2:Math.max(5,n));
+  setStreet(cards.length);
+  cards.forEach((c,i)=>inputs[i].value=String(c));
+  function check(){
+    const hand=inputs.slice(0,count()).map(el=>el.value===''?null:+el.value);
+    const chosen=hand.filter(c=>c!=null);
+    const duplicate=new Set(chosen).size!==chosen.length;
+    const needsCards=chosen.length>0||rects.slice(0,count()).some(Boolean);
+    const pot=inputs[7].value,bet=inputs[8].value,bb=number(blind.value);
+    const amounts={};
+    if(pot)amounts.pot=(number(pot)-(gross.checked?number(bet):0))/bb;
+    if(bet)amounts.bet=number(bet)/bb;
+    const error=duplicate?'Карты повторяются.':needsCards&&chosen.length!==count()?'Укажите недостающие карты или смените улицу.':
+      !chosen.length&&!pot&&!bet?'Выделите карту или сумму.':
+      (pot||bet)&&(!(bb>0)||!Object.values(amounts).every(n=>n>0&&n<=1e6))?'Проверьте суммы и размер блайнда.':'';
+    $('#scanSummary').textContent=error||[pot&&'Банк до ставки '+num(amounts.pot,3)+' BB',bet&&'Ставка '+num(amounts.bet,3)+' BB'].filter(Boolean).join(' · ')||'Суммы останутся без изменений.';
+    $('#useScan').disabled=!!error;
+    return error?null:{chosen,amounts};
+  }
+  function highlight(i,rect){
+    const [x,y,w,h]=rect;
+    return `<span class="${i===active?'focus':''}" style="left:${100*x}%;top:${100*y}%;width:${100*w}%;height:${100*h}%"><b>${i+1}</b></span>`;
+  }
+  function paint(temp){
+    $('#scanZones').innerHTML=ids().map(i=>{
+      const rect=i===active&&temp?temp:rects[i];
+      return rect?highlight(i,rect):'';
+    }).join('');
+  }
+  function refresh(){
+    if(!visible(active))active=7;
+    rows.forEach((row,i)=>{
+      row.hidden=!visible(i);
+      row.firstElementChild.setAttribute('aria-pressed',String(i===active));
+      row.classList.toggle('unclear',!!rects[i]&&!inputs[i].value);
+    });
+    $('#scanTarget').textContent='Обведите поле «'+fields[active]+'»';
+    $('#eraseBox').disabled=!rects[active];
+    $('#storeBoxes').disabled=!ids().some(i=>rects[i]);
+    paint();check();
+  }
+  function read(i){
+    const value=reader.read(rects[i],i>=7);
+    inputs[i].value=value==null?'':String(value);
+    return value!=null;
+  }
+  function process(zones,n,cardsOnly=false){
+    rects=zones;setStreet(n);
+    let ok=0,total=0;
+    inputs.forEach((el,i)=>{
+      if(cardsOnly&&i>=7)return;
+      el.value='';
+      if(rects[i]&&visible(i)){total++;ok+=+read(i);}
+    });
+    active=ids().find(i=>!inputs[i].value)??0;
+    note('Распознано '+ok+' из '+total+' зон. Сверьте каждое поле со снимком.');
+    refresh();
+  }
+  function detect(){
+    const zones=reader.detect();
+    if(zones.length){
+      const n=zones.length;
+      zones[7]=rects[7];zones[8]=rects[8];
+      process(zones,n,true);
+    }
+    else note('Не удалось найти отдельные светлые карты. Выберите улицу и обведите нужные области.');
+  }
+  function layout(){
+    try{
+      const v=JSON.parse(localStorage.getItem(key));
+      if([2,5,6,7].includes(v?.count)&&Array.isArray(v.zones)&&v.zones.length===9&&v.zones.every(r=>r===null||
+        Array.isArray(r)&&r.length===4&&r.every(x=>Number.isFinite(x)&&x>=0&&x<=1)&&r[2]>0&&r[3]>0&&r[0]+r[2]<=1.00001&&r[1]+r[3]<=1.00001))return v;
+    }catch{}
+    return null;
+  }
+  $('#storeBoxes').onclick=()=>{
+    try{
+      const zones=fields.map((_,i)=>visible(i)&&rects[i]||null);
+      localStorage.setItem(key,JSON.stringify({count:count(),zones}));
+      $('#recallBoxes').disabled=false;
+      note('Зоны сохранены на устройстве без сумм и изображений. Используйте такое же расположение стола.');
+    }catch{note('Не удалось сохранить шаблон.');}
+  };
+  $('#recallBoxes').disabled=!layout();
+  $('#recallBoxes').onclick=()=>{
+    const v=layout();
+    if(v)process(v.zones,v.count);
+  };
+  $('#findCards').onclick=detect;
+  $('#eraseBox').onclick=()=>{rects[active]=null;inputs[active].value='';refresh();};
+  $('#exitScan').onclick=()=>viewer.close();
+  $('#scanZoom').onclick=e=>e.target.textContent=surface.classList.toggle('large')?'Вписать':'Увеличить';
+  rows.forEach((row,i)=>row.firstElementChild.onclick=()=>{active=i;refresh();});
+  for(const el of [...inputs,side,blind,gross])el.oninput=refresh;
+  function point(e){
+    const r=surface.getBoundingClientRect(),limit=x=>Math.max(0,Math.min(x,1));
+    return [limit((e.clientX-r.left)/r.width),limit((e.clientY-r.top)/r.height)];
+  }
+  function selection(e){
+    const [x,y]=point(e),[a,b]=start;
+    return [Math.min(a,x),Math.min(b,y),Math.abs(x-a),Math.abs(y-b)];
+  }
+  surface.onpointerdown=e=>{
+    if(e.button!==0||!e.isPrimary)return;
+    surface.setPointerCapture(e.pointerId);start=point(e);
+  };
+  surface.onpointermove=e=>{if(start&&e.isPrimary)paint(selection(e));};
+  surface.onpointercancel=()=>{start=null;paint();};
+  surface.onpointerup=e=>{
+    if(!start||!e.isPrimary)return;
+    const r=selection(e);start=null;
+    if(r[2]*img.naturalWidth<4||r[3]*img.naturalHeight<8){paint();note('Выделите область покрупнее.');return;}
+    rects[active]=r;
+    const ok=read(active);
+    note(fields[active]+(ok?' · проверьте значение.':' · символы неясны. Обведите точнее или введите вручную.'));
+    if(ok)active=ids().find(i=>i>active)??active;
+    refresh();
+  };
+  $('#useScan').onclick=async()=>{
+    const result=check();
+    if(!result)return;
+    $('#useScan').disabled=true;
+    if(await apply(result)){if(surface.isConnected)viewer.close();}
+    else refresh();
+  };
+  viewer.addEventListener('close',()=>{if(!viewer.open)viewer.replaceChildren();},{once:true});
+  refresh();
+  if(!cards.length)detect();
+}
+
 // Only the review application includes this editor. Card values are confirmed
 // by the player. Live Flow has neither this code nor a poker engine.
 function editShot(row,{odds,update,status}){
@@ -3020,6 +3433,17 @@ function editShot(row,{odds,update,status}){
   if(!cards.length)readLabCards(row.image).then(value=>{
     if(value&&box.isConnected&&!cards.length){suggested=value;draw();}
   }).catch(()=>{}); // Unrecognised images can always be transcribed by hand.
+  async function confirmScan({chosen,amounts}){
+    const values={};
+    if(chosen.length)values.cards=chosen;
+    for(const [key,value] of Object.entries(amounts))values[key]=String(+value.toPrecision(12));
+    if(!await update(values)||!box.isConnected)return false;
+    if(chosen.length)cards.splice(0,cards.length,...chosen);
+    if(values.pot)$('#flowPot').value=values.pot;
+    if(values.bet)$('#flowBet').value=values.bet;
+    draw();odds();status('Данные снимка сохранены');
+    return true;
+  }
   function draw(){
     const enough=[2,5,6,7].includes(cards.length);
     const prompt=cards.length<2?'Укажите две карты на руках':cards.length===2?'Префлоп или добавьте флоп':cards.length<5?'Заполните три карты флопа':street(cards.length-2);
@@ -3027,7 +3451,7 @@ function editShot(row,{odds,update,status}){
       const n=start+i;
       return `<button data-slot="${n}" aria-label="Карта ${n+1}" ${n>=cards.length?'disabled':''}>${cards[n]==null?'·':short(cards[n])}</button>`;
     }).join('');
-    box.innerHTML=`<div class="between shotFormat"><label>Формат</label><div class="segments"><button class="${!tournament?'selected':''}" data-type="0">Кэш</button><button class="${tournament?'selected':''}" data-type="1">Турнир</button></div></div>
+    box.innerHTML=`<button id="scanPhoto" class="full">${icon('picture')}Распознать карты и суммы</button><div class="between shotFormat"><label>Формат</label><div class="segments"><button class="${!tournament?'selected':''}" data-type="0">Кэш</button><button class="${tournament?'selected':''}" data-type="1">Турнир</button></div></div>
     ${!cards.length&&suggested?`<button id="suggestShot" class="full">Вставить карты RiverLab ${handText(suggested)}</button>`:''}
     <div class="shotSlots"><div><label>Ваша рука</label><div>${slots(0,2)}</div></div><div><label>Борд</label><div>${slots(2,5)}</div></div></div>
     <div class="between pickHint"><span>${prompt}</span><button class="flat" id="undoShot" ${!cards.length?'disabled':''}>${icon('undo',15)}Назад</button></div>
@@ -3042,6 +3466,7 @@ function editShot(row,{odds,update,status}){
   box.onclick=async e=>{
     const b=e.target.closest('button');if(!b||b.disabled)return;
     const {pick,slot,type}=b.dataset;
+    if(b.id==='scanPhoto')return scanPhoto(cards,confirmScan);
     if(b.id==='analyzeShot'){
       const amounts=odds();
       if(!amounts){status('Укажите банк до ставки и размер ставки в BB.',true);return;}
@@ -3885,6 +4310,8 @@ function handle(action){
     case 'auditStart':runAudit();break;
     case 'auditStop':cancelAudit();$('#auditReport').innerHTML='';break;
     case 'auditOpen':replay(v,[...P.presets,...ranges][auditRange].keys);break;
+    case 'drillGroup':startDrills(trainingGroups(auditRows)[n].spots.map(x=>x.h),auditRange);break;
+    case 'auditPage':auditDetails(n);break;
     case 'drillMissed':startDrills(auditRows.filter(x=>x.loss>1e-8).map(x=>x.h),auditRange);break;
     case 'againDrill':startDrills(drill.hands,drill.range);trainer();break;
     case 'retryDrill':startDrills(drill.wrong,drill.range);trainer();break;

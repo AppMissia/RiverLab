@@ -325,6 +325,8 @@ function handle(action){
     case 'auditStart':runAudit();break;
     case 'auditStop':cancelAudit();$('#auditReport').innerHTML='';break;
     case 'auditOpen':replay(v,[...P.presets,...ranges][auditRange].keys);break;
+    case 'drillGroup':startDrills(trainingGroups(auditRows)[n].spots.map(x=>x.h),auditRange);break;
+    case 'auditPage':auditDetails(n);break;
     case 'drillMissed':startDrills(auditRows.filter(x=>x.loss>1e-8).map(x=>x.h),auditRange);break;
     case 'againDrill':startDrills(drill.hands,drill.range);trainer();break;
     case 'retryDrill':startDrills(drill.wrong,drill.range);trainer();break;

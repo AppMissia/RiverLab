@@ -42,22 +42,9 @@ function auditPanel(hands){
   const count=hands.filter(h=>h.spot).length;
   if(!count)return '';
   return `<section id="audit"><div class="between">${heading('Проверка решений','analysis')}<small>До ${Math.min(100,count)} последних рук</small></div>
-    <p>Сравните ваши коллы и фолды после флопа с одной моделью диапазона. Расчёт в BB без будущих ставок, рейка и ICM. Упущенное EV зависит от выбранного диапазона.</p>
+    <p>Сравните ваши коллы и фолды после флопа с выбранным диапазоном и тремя контрольными диапазонами. Расчёт в BB без будущих ставок, рейка и ICM. Упущенное EV зависит от выбранного диапазона.</p>
     <div class="between"><label>Диапазон соперника <select name="auditRange">${[...P.presets,...ranges].map((r,i)=>`<option value="${i}" ${i===auditRange?'selected':''}>${rangeLabel(r)}</option>`).join('')}</select></label>${btn('Проверить решения','auditStart','play','primary')}</div>
     <div id="auditReport"></div></section>`;
-}
-function evaluateSpots(hands,keys,P,progress=()=>{}){
-  const rows=[];
-  for(const h of hands){
-    const {board,pot,bet,call}=h.spot;
-    const g={hero:h.hero,board,pot,bet,keys};
-    try{
-      const result=P.analyze(g),d=P.decision(g,result);
-      rows.push({id:h.id,pos:h.pos,ev:d.ev,loss:Math.max(0,d.ev)-(call?d.ev:0)});
-    }catch{rows.push({id:h.id,unavailable:true});}
-    progress(rows.length/hands.length);
-  }
-  return rows;
 }
 function cancelAudit(){
   auditJob?.terminate();auditJob=null;
@@ -74,7 +61,7 @@ function runAudit(){
   box.innerHTML=`<p>Проверяю <b id="auditProgress"></b> ${btn('Остановить','auditStop','','flat')}</p>`;
   worker.onmessage=({data})=>{
     if(worker!==auditJob||!box.isConnected)return;
-    if(data.progress){$('#auditProgress').textContent=pct(data.progress,0);return;}
+    if(data.progress!=null){$('#auditProgress').textContent=pct(data.progress,0);return;}
     cancelAudit();
     const ids=new Map(hands.map(h=>[h.id,h]));
     auditRows=data.rows.filter(x=>!x.unavailable).sort((a,b)=>b.loss-a.loss).map(x=>({...x,h:ids.get(x.id)}));
@@ -86,9 +73,33 @@ function runAudit(){
         const subset=auditRows.filter(x=>x.pos===pos);
         return subset.length?pos+' '+num(subset.reduce((s,x)=>s+x.loss,0),2)+' BB ('+subset.length+')':'';
       }).filter(Boolean).join(' · ')||'—'}</p>
-      ${auditRows.slice(0,10).map(({h,loss,ev})=>`<div class="between auditLine"><span>${handText(h.hero)} · ${h.pos} · ${street(h.spot.board.length)} · ${h.spot.call?'Колл':'Фолд'}</span>
-        <span>EV колла ${signed(ev)} BB · Упущено ${num(loss,2)} BB</span>${btn('Разобрать','auditOpen:'+h.id,'','chip')}</div>`).join('')}`;
+      <div id="trainingPlan"></div><div id="auditDetail"></div>`;
+    showTrainingPlan();
+    auditDetails(0);
   };
   worker.onerror=()=>{cancelAudit();box.textContent='Не удалось рассчитать выборку.';};
   worker.postMessage({hands,keys:group.keys});
+}
+
+function showTrainingPlan(){
+  const groups=trainingGroups(auditRows);
+  const changes=auditRows.filter(x=>x.split).length;
+  $('#trainingPlan').innerHTML=`<h3>План тренировок</h3>
+    <p>Сравниваем основной диапазон с тремя вариантами «Узкий», «Средний» и «Любые две». Число решений, где выбор меняется при смене диапазона, — ${changes}. В план входят только повторные расхождения на одной улице при всех проверенных диапазонах.</p>
+    ${groups.map((g,i)=>`<div class="practiceCard between">
+      <div><b>${street(g.street)} · ${g.call?'Коллы':'Фолды'}</b>
+      <div>Расхождения · ${g.spots.length} из ${g.checked}</div></div>
+      <span>Оценка упущенного EV <b>${num(g.cost,2)} BB</b></span>
+      ${btn('Тренировка · '+g.spots.length,'drillGroup:'+i,'trainer',i?'':'primary')}</div>`).join('')||'<p>Пока нет двух похожих расхождений. Проверьте больше раздач или расширьте фильтры.</p>'}
+    ${groups.length?'<p>Для каждой руки берём наименьшую потерю EV среди моделей и складываем эти потери. Тренировка использует основной диапазон. Малая выборка не доказывает систематическую ошибку.</p>':''}`;
+}
+function auditDetails(index){
+  const rows=auditRows.slice(index,index+10);
+  $('#auditDetail').innerHTML=rows.map(({h,loss,ev,values,floor,split})=>`<div class="between auditLine">
+    <div>${handText(h.hero)} · ${h.pos} · ${street(h.spot.board.length)} · ${h.spot.call?'Колл':'Фолд'}
+      <div class="${floor>1e-8?'bad':''}">${floor==null?'Неполная проверка':split?'Зависит от диапазона':floor>1e-8?'Расхождение во всех моделях':'Нет устойчивого расхождения'}</div></div>
+    <details><summary>EV колла ${signed(ev)} BB · Упущено ${num(loss,2)} BB</summary>
+    ${values.slice(1).map((v,i)=>`<div>${P.presets[i+1].name} · ${v==null?'нет рук':signed(v)+' BB'}</div>`).join('')}</details>
+    ${btn('Разобрать','auditOpen:'+h.id,'','chip')}</div>`).join('')+
+    (auditRows.length>10?`<div class="between auditPager">${index?btn('Назад','auditPage:'+(index-10)):''} ${index+1}–${index+rows.length} из ${auditRows.length} ${index+10<auditRows.length?btn('Далее','auditPage:'+(index+10)):''}</div>`:'');
 }

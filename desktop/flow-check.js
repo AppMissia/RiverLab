@@ -4,8 +4,15 @@
   while(!document.querySelector('#pinPhoto'))await wait();
   document.querySelector('#pinPhoto').click();
   const canvas=document.createElement('canvas');
-  canvas.width=90;canvas.height=40;
-  canvas.getContext('2d').fillRect(0,0,50,40);
+  canvas.width=300;canvas.height=180;
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle='#063b30';ctx.fillRect(0,0,300,180);
+  ctx.textAlign='center';
+  for(const [x,rank] of [[90,'A'],[210,'K']]){
+    ctx.fillStyle='white';ctx.fillRect(x-45,20,90,132);
+    ctx.fillStyle='#ce2746';ctx.font='bold 38px Arial';ctx.fillText(rank,x,70);
+    ctx.font='34px Arial';ctx.fillText('♥',x,122);
+  }
   const png=await new Promise(resolve=>canvas.toBlob(resolve));
   const data=new DataTransfer();
   data.items.add(new File([png],'test.png',{type:'image/png'}));

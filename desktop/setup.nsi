@@ -5,13 +5,13 @@ SetCompressor /SOLID lzma
 !include MUI2.nsh
 !include x64.nsh
 !define APPKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\RiverLab"
-!define VERSION "0.6.0"
+!define VERSION "0.7.0"
 !define MUI_ICON "icon.ico"
 !define MUI_UNICON "icon.ico"
 Name "RiverLab ${VERSION}"
 OutFile "..\RiverLab-Setup-x64.exe"
 InstallDir "$LOCALAPPDATA\Programs\RiverLab"
-VIProductVersion "0.6.0.0"
+VIProductVersion "0.7.0.0"
 VIAddVersionKey "FileDescription" "RiverLab for Windows"
 VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "ProductName" "RiverLab"

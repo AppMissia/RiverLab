@@ -126,6 +126,18 @@ with sync_playwright() as pw:
     p.locator(".auditLine").first.wait_for()
     assert p.locator("#auditReport .postStats b").all_text_contents()[::3]==["24","0"]
     check("review")
+    if os.getenv("PLAN_SCREENSHOT"):
+        p.locator("#trainingPlan").screenshot(path="docs/training-plan.png")
+    assert p.locator("#trainingPlan .practiceCard").count()>=1
+    click("auditPage:10")
+    assert "11–20" in p.locator(".auditPager").inner_text()
+    click("auditPage:20")
+    assert p.locator(".auditLine").count()==4
+    click("drillGroup:0")
+    p.locator('[data-act="respond:1"]').wait_for()
+    click("endDrill")
+    click("auditStart")
+    p.locator(".auditLine").first.wait_for()
     click("drillMissed")
     p.locator('[data-act="respond:1"]').wait_for()
     click("endDrill")

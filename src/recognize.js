@@ -1,3 +1,20 @@
+function lightBoxes(light,w,h){
+  const queue=new Int32Array(w*h),boxes=[];
+  function find(start){
+    let head=0,tail=0,x=w,y=h,right=0,bottom=0;
+    function take(i){if(light[i]){queue[tail++]=i;light[i]=0;}}
+    take(start);
+    while(head<tail){
+      const i=queue[head++],a=i%w,b=Math.floor(i/w);
+      x=Math.min(x,a);y=Math.min(y,b);right=Math.max(right,a);bottom=Math.max(bottom,b);
+      if(a>0)take(i-1);if(a<w-1)take(i+1);take(i+w);take(i-w);
+    }
+    const width=right-x+1,height=bottom-y+1;
+    if(width>=20&&width/height>.5&&width/height<.92&&tail>width*height*.58)boxes.push({x,y,width,height});
+  }
+  for(let i=0;i<light.length;i++)if(light[i])find(i);
+  return boxes;
+}
 // Read only the four-colour cards on a saved RiverLab "Analysis" screen.
 // There is no screen access here. Uncertain matches require manual entry.
 async function readLabCards(file){
@@ -17,20 +34,7 @@ async function readLabCards(file){
     light[i]=data[p]>210&&data[p+1]>210&&data[p+2]>210&&data[p+3]>220;
   }
   if(panel<w*h*.03||mint<25)return null;
-  const queue=new Int32Array(w*h),boxes=[];
-  function find(start){
-    let head=0,tail=0,x=w,y=h,right=0,bottom=0;
-    function take(i){if(light[i]){queue[tail++]=i;light[i]=0;}}
-    take(start);
-    while(head<tail){
-      const i=queue[head++],a=i%w,b=Math.floor(i/w);
-      x=Math.min(x,a);y=Math.min(y,b);right=Math.max(right,a);bottom=Math.max(bottom,b);
-      if(a>0)take(i-1);if(a<w-1)take(i+1);take(i+w);take(i-w);
-    }
-    const width=right-x+1,height=bottom-y+1;
-    if(width>=32&&Math.abs(width/height-.74)<.04&&tail>width*height*.61)boxes.push({x,y,width,height});
-  }
-  for(let i=0;i<light.length;i++)if(light[i])find(i);
+  const boxes=lightBoxes(light,w,h).filter(b=>b.width>=32&&Math.abs(b.width/b.height-.74)<.04);
   if(![2,5,6,7].includes(boxes.length))return null;
   const first=boxes[0];
   const hand=boxes.filter(b=>b.y-first.y<first.height*.12).sort((a,b)=>a.x-b.x);

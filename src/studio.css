@@ -85,3 +85,47 @@
 #insights .fan{display:block}
 #insights .fieldMap button:disabled{opacity:.45}
 @media(max-width:875px){#insights .solverDetail{grid-template-columns:minmax(0,1fr);gap:0}}
+
+.practiceCard,.auditLine,.auditPager,#audit>.between{flex-wrap:wrap}
+.practiceCard{background:#152a26;border:1px solid #285348;border-radius:12px;padding:14px 18px;margin:10px 0;font-size:13px;color:#adc6c0}
+.practiceCard b{color:var(--ink);font-size:16px}
+.practiceCard span b{color:var(--green);display:block}
+.auditPager{margin:16px 0 0}
+#auditDetail details{margin:0;padding:0;border:0}
+#auditDetail details div{color:var(--muted);margin-top:4px}
+#audit select{max-width:100%}
+
+#scanPhoto{margin-top:16px;background:#173630;color:var(--green);border-color:#29564b}
+#photoViewer:has(.scanLayout){width:min(1260px,97vw);padding:20px;color:var(--ink)}
+.scanLayout{display:grid;grid-template-columns:minmax(0,1fr) 305px;gap:22px;margin-top:18px}
+.scanLayout>div{min-width:0}
+.scanLayout button,.scanLayout select,.scanLayout input{font-size:13px;padding:8px 10px}
+.scanLayout input{width:104px;background:#11151a;border:1px solid #363c46;border-radius:8px}
+.scanLayout input[type=checkbox]{accent-color:var(--green);width:auto;margin:0 6px 0 0}
+.scanLayout .scanOption{display:flex;align-items:center;margin-top:12px}
+.scanLayout button:disabled{opacity:.4}
+.scanLayout p,.scanLayout label,.scanBar,#scanStatus{font-size:13px}
+.scanBar{flex-wrap:wrap;gap:7px}
+.scanBar b,#scanStatus{color:var(--green)}
+#scanFrame{display:grid;place-items:safe center;overflow:auto;max-height:58vh;min-height:210px;background:#0d1115;border-radius:10px;margin:14px 0}
+#scanSurface{position:relative;touch-action:none;user-select:none;cursor:crosshair;width:100%;min-width:0}
+#scanSurface img{display:block;width:100%;pointer-events:none}
+#scanSurface.large{width:200%;min-width:1000px}
+#scanZones span{position:absolute;border:2px solid var(--green);box-shadow:0 0 0 1px #08101d88}
+#scanZones b{position:absolute;top:-3px;left:-15px;background:var(--green);color:#132421;font-size:11px;padding:0 3px;border-radius:3px}
+#scanZones .focus{border-color:var(--yellow)}
+#scanZones .focus b{background:var(--yellow)}
+#scanRows{margin:14px 0}
+.scanRow:not([hidden]){display:grid;grid-template-columns:1fr 104px;gap:6px;margin-bottom:5px}
+.scanRow button{justify-content:flex-start;background:transparent;border:1px solid transparent}
+.scanRow span{color:#b4bbc6;font-size:12px;padding:1px 6px;background:#292e38;border-radius:5px}
+.scanRow button[aria-pressed=true]{color:var(--green);border-color:#335b50;background:#15332d}
+.scanRow.unclear :is(input,select){border-color:var(--yellow)}
+.scanRow select{padding:4px 10px;font-size:16px;font-weight:600}
+@media(max-width:880px){
+  .scanLayout{grid-template-columns:minmax(0,1fr);gap:14px}
+  #photoViewer:has(.scanLayout){padding:12px}
+  #scanFrame{min-height:100px}
+  .scanLayout button{font-size:12px;padding:7px}
+  .scanLayout .between{flex-wrap:wrap}
+}
