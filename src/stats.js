@@ -69,7 +69,7 @@ function stats(){
   if(stats.n)connectCurve(hands,stats);
   renderHands(hands);
 }
-function curveView(s){
+function curveView(s,label='рук'){
   const hi=s.curve.reduce((a,b)=>Math.max(a,b)),lo=s.curve.reduce((a,b)=>Math.min(a,b)),span=hi-lo||1;
   const y=x=>15+170*(hi-x)/span;
   const points=s.curve.map((v,i)=>`${(i*960/s.n).toFixed(2)},${y(v).toFixed(2)}`).join(' ');
@@ -82,9 +82,9 @@ function curveView(s){
       <path stroke="#9aa5b8" opacity=".65" d="M0 ${y(0)}H960"/>
       <polyline points="${points}" stroke-linejoin="round" vector-effect="non-scaling-stroke" fill="none" stroke="var(--green)" stroke-width="2.5"/>
     </svg><i id="marker"></i><div class="labels"><span>${num(hi,1)}</span><span>${num((hi+lo)/2,1)}</span><span>${num(lo,1)}</span></div>
-    </div><div class="between scale"><span>0</span><span>${num(s.n,0)} рук</span></div></div>`;
+    </div><div class="between scale"><span>0</span><span>${num(s.n,0)} ${label}</span></div></div>`;
 }
-function connectCurve(hands,s){
+function connectCurve(hands,s,suffix='BB'){
   let index=s.n;
   const curve=$('.curve');
   function mark(i){
@@ -92,7 +92,7 @@ function connectCurve(hands,s){
     const hand=hands[index-1];
     $('#marker').style.left=(100*index/s.n)+'%';
     curve.setAttribute('aria-valuenow',index);
-    $('#pointLabel').textContent=(hand?'№ '+index+' · '+hand.pos+' · '+signed(hand.net)+' BB · ':'')+'Итого '+signed(s.curve[index])+' BB';
+    $('#pointLabel').textContent=(hand?'№ '+index+' · '+(hand.pos||moneyDay(hand.date))+' · '+signed(hand.net)+' '+suffix+' · ':'')+'Итого '+signed(s.curve[index])+' '+suffix;
   }
   mark(index);
   curve.onpointermove=curve.onpointerdown=e=>{
@@ -108,7 +108,7 @@ function renderHands(hands){
   $('#played').innerHTML=`<div class="between">${heading('Сыгранные руки','cards')}
     <div class="row">${start?btn('Назад','list:'+(listPage-1),'','flat'):''}${start+20<hands.length?btn('Далее','list:'+(listPage+1),'next','flat'):''}</div></div>
     <p>Кнопка «Разобрать» открывает последнее решение об оплате одной ставки после флопа против одного соперника. Диапазон задаётся вручную.</p>
-    ${shown.map(h=>`<div class="record"><div>${statDate(h.time)} · ${h.pos}</div><div>${handText(h.hero)}</div><div>${handText(h.board)||'Префлоп'}</div>
+    ${shown.map(h=>`<div class="record"><div>${statDate(h.time)} · ${h.pos}${h.events?.length?'<br>'+btn('Повтор','movie:'+h.id,'play','flat'):''}</div><div>${handText(h.hero)}</div><div>${handText(h.board)||'Префлоп'}</div>
       <b class="${valueClass(h.net)}">${signed(h.net)} BB</b>
       <div>${h.spot?btn('Разобрать','replay:'+h.id):h.showdown?'Вскрытие':'—'}</div></div>`).join('')}`;
 }
@@ -167,11 +167,11 @@ function importDialog(type){
         if(data.done){$('#importStatus').textContent='Пересчёт '+data.done+' из '+data.total;return;}
         if(data.error){$('#importStatus').textContent=data.error;cancelImport();return;}
         const batch=data.result;
-        const {fresh,duplicates}=txt?Records.merge(played,batch.hands):batch;
+        const {fresh,duplicates,updated=0}=txt?Records.merge(played,batch.hands):batch;
         pendingBatch={txt,fresh};
         transfer.terminate();transfer=null;
         const skipped=Object.values(batch.errors).reduce((a,b)=>a+b,0);
-        $('#importStatus').textContent=`Новых ${fresh.length} · Повторов ${duplicates} · Пропущено ${skipped}`;
+        $('#importStatus').textContent=`Новых ${fresh.length-updated} · Обновлено ${updated} · Повторов ${duplicates} · Пропущено ${skipped}`;
         const cash=fresh.filter(x=>!(txt?x.mtt:x.g.mtt)).length;
         $('#importReport').innerHTML=Object.entries(batch.errors).map(([why,n])=>`<p>${escaped(why)} · ${n}</p>`).join('')+
           (fresh.length?`<p>Кэш ${cash} · Турниры ${fresh.length-cash}</p>${btn('Добавить','acceptImport','check','primary')}`:'')+btn('Другие файлы','import:'+type,'','flat');
@@ -197,7 +197,7 @@ function acceptImport(){
     historyMode=+fresh[0].g.mtt;
     resetSplit();historyView();
   }
-  notify('Добавлено раздач · '+fresh.length);
+  notify('Обработано раздач · '+fresh.length);
 }
 function resetSplit(){hiddenTest=false;lockedThreshold=null;}
 function testView(items){

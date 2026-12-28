@@ -389,6 +389,55 @@ details p,#strategy p,.solverDetail p{font-size:13px}
   .mtt .triple{gap:6px}
   .betOptions .row button{padding:6px}
 }
+
+/* Results ledger and hand replay */
+nav{gap:25px}
+.bar{gap:4%}
+.bookline{margin-top:14px;padding-top:14px;border-top:1px solid var(--line);flex-wrap:wrap}
+.bookline span{font-size:13px;color:#c5cbd5;overflow-wrap:anywhere}
+.bookline span:first-child{max-width:100%}
+#bookForm label{display:block;margin-top:14px}
+#bookForm .money{margin-top:0;border:0;padding:0}
+#bookForm input:not([type=number]),#bookForm select{display:block;width:100%;background:#12151a;border:1px solid #353b46;border-radius:9px;margin:8px 0 0;color:var(--ink);min-height:44px;padding:9px}
+#bookForm .money label{min-width:0}
+#moneyError{color:#ff8a92}
+#player .between h3{margin:12px 0;gap:4px}
+#player .cards{margin:16px 0;justify-content:center}
+#player .steps{display:flex;flex-direction:column;justify-content:end;min-height:190px}
+.steps>div{color:var(--muted);padding:8px 4px;border-bottom:1px solid var(--line)}
+.steps>div:last-child{color:var(--green);background:#1b342e}
+button:disabled[data-act^="step"]{opacity:.35}
+#played .record button.flat{padding:3px 0;color:#8adcc3}
+.filters select{max-width:min(44vw,220px)}
+@media(max-width:1120px){
+  nav{gap:16px}
+  .bar{gap:3%}
+}
+@media(max-width:990px){
+  nav{font-size:13px;gap:13px}
+  nav a{gap:5px}
+  #help{font-size:0;gap:0}
+}
+@media(max-width:880px){
+  .bar{height:auto;flex-wrap:wrap;padding-top:12px}
+  nav{order:3;width:100%;height:58px;gap:4px;justify-content:space-between}
+  #help{font-size:13px;gap:7px}
+}
+@media(max-width:685px){
+  nav a{flex-direction:column;gap:1px;font-size:12px}
+  nav{height:61px}
+}
+@media(max-width:480px){
+  nav a{font-size:clamp(9px,2.52vw,11.5px)}
+  nav{gap:2px}
+  .filters select{margin-left:0}
+  .steps>div{font-size:12px}
+}
+@media(max-width:355px){
+  nav{display:grid;grid-template-columns:repeat(3,1fr);height:88px;margin-top:8px}
+  nav a{flex-direction:row;font-size:11px;gap:4px;height:100%}
+  nav a svg{width:15px}
+}
 </style>
 <!--
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
@@ -989,7 +1038,11 @@ function recordsFactory(poker) {
     const id = head.match(/^PokerStars(?: Zoom)? Hand #(\d+):/i)?.[1];
     const date = head.match(/(\d{4})\/(\d\d)\/(\d\d) (\d\d?):(\d\d):(\d\d)/);
     const blind = head.match(/\([\$€£]?[\d.,]+\/([\$€£]?[\d.,]+)(?: [A-Z]{3})?\)/);
-    const mtt = /Tournament #/i.test(head);
+    const tourId = head.match(/Tournament #(\d+)/i)?.[1];
+    const mtt = !!tourId;
+    const fee = head.match(/Tournament #\d+,\s+((?:[$€£]?[\d.]+\+)*[$€£]?[\d.]+)\s+(USD|EUR|GBP|CAD)\b/);
+    const currency = mtt?fee?.[2]:head.match(/ (USD|EUR|GBP|CAD)\)/)?.[1];
+    const buyIn = fee?fee[1].split('+').reduce((s,v)=>s+amount(v),0):null;
     if(!id || !date || !blind || !/Hold'em No Limit/i.test(head)) fail('Нужна история NL Hold’em');
     const time = Date.UTC(+date[1],date[2]-1,+date[3],+date[4],+date[5],+date[6]);
     const bb = amount(blind[1]);
@@ -1001,6 +1054,12 @@ function recordsFactory(poker) {
     const hero = lineCards(heroLine);
     const button = Number(lines.find(x=>x.startsWith('Table '))?.match(/Seat #(\d+) is the button/)?.[1]);
     const players = new Map();
+    const events=[];
+    // Event tuple: street, seat (0 denotes hero), action, amount and running pot in BB.
+    function event(who,move,value=0){
+      const seat=who===name?0:players.get(who)?.seat;
+      events.push([board.length,seat,move,+(value/bb).toFixed(5),+((pot-returned-awarded)/bb).toFixed(5)]);
+    }
     let pot=0, net=0, board=[], raised=false, vpip=false, pfr=false;
     let actionCount=0, returned=0, paid=0, awarded=0, firstRaise=0, threeBet=null;
     let streetBets=0, high=0, spot=null, showdown=false;
@@ -1019,7 +1078,7 @@ function recordsFactory(poker) {
       if(/^\*\*\* (FLOP|TURN|RIVER) \*\*\*/.test(line)){
         const next=lineCards(line);
         if(next.length!==(board.length?board.length+1:3)||board.some((c,i)=>next[i]!==c))fail('Неверный борд');
-        board=next;high=0;streetBets=0;
+        board=next;high=0;streetBets=0;event(null,'board');
         for(const p of players.values())p.put=0;
         continue;
       }
@@ -1029,7 +1088,7 @@ function recordsFactory(poker) {
       if(refund){
         const value=amount(refund[1]);
         if(!players.has(refund[2]))fail('Неизвестный возврат');
-        returned+=value;
+        returned+=value;event(refund[2],'refund',value);
         if(refund[2]===name)net+=value;
         continue;
       }
@@ -1037,7 +1096,7 @@ function recordsFactory(poker) {
       if(win){
         const value=amount(win[2]);
         if(!players.has(win[1]))fail('Неизвестный получатель');
-        awarded+=value;
+        awarded+=value;event(win[1],'collect',value);
         if(win[1]===name)net+=value;
         continue;
       }
@@ -1051,7 +1110,7 @@ function recordsFactory(poker) {
         const post=command.match(/^posts (small blind|big blind|the ante) ([\d.,$€£]+)/);
         if(!post)fail('Нестандартные блайнды');
         const value=amount(post[2]);
-        pay(p,value);
+        pay(p,value);event(playerName,post[1],value);
         if(post[1]!=='the ante'){
           p.put+=value;
           high=Math.max(high,p.put);
@@ -1074,6 +1133,7 @@ function recordsFactory(poker) {
           spot={board:[...board],pot:(pot-high)/bb,bet:high/bb,call:move==='calls'};
         }
       }
+      if(move==='folds'||move==='checks')event(playerName,move);
       if(move==='folds'){p.live=false;continue;}
       if(move==='checks')continue;
       let delta;
@@ -1083,7 +1143,7 @@ function recordsFactory(poker) {
         if(!board.length)firstRaise++;
       }else delta=amount(command.split(' ')[1]);
       if(move!=='calls')streetBets++;
-      pay(p,delta);p.put+=delta;high=Math.max(high,p.put);
+      pay(p,delta);p.put+=delta;high=Math.max(high,p.put);event(playerName,move,move==='raises'?p.put:delta);
     }
     const end=lines.slice(summary).find(x=>x.startsWith('Total pot '))||'';
     const total=end.match(/^Total pot ([\d.,$€£]+).*?\| Rake ([\d.,$€£]+)/);
@@ -1092,7 +1152,7 @@ function recordsFactory(poker) {
     if(Math.abs(paid-(pot-returned))>1e-5 || Math.abs(paid-awarded-amount(total[2]))>1e-5)fail('Не сходится сумма банка');
     if(!name || !players.has(name) || hero.length!==2 || new Set([...hero,...board]).size!==hero.length+board.length)fail('Нет корректных карт игрока');
     const pos=position([...players.values()].map(p=>p.seat),button,players.get(name).seat);
-    return {id,time,mtt,pos,hero,board,net:Math.round(net/bb*1e6)/1e6,vpip,pfr,threeBet,
+    return {id,time,mtt,pos,hero,board,bb,currency,buyIn,tourId,events,realNet:+net.toFixed(5),net:Math.round(net/bb*1e6)/1e6,vpip,pfr,threeBet,
       active:actionCount>0,showdown:showdown&&players.get(name).live,spot};
   }
   function parseFile(text){
@@ -1107,12 +1167,17 @@ function recordsFactory(poker) {
     return {hands,errors};
   }
   function merge(older,newer){
-    const ids=new Set(older.map(x=>x.id));
+    const ids=new Map(older.map(x=>[x.id,x]));
+    let updated=0;
     const fresh=newer.filter(x=>{
-      if(ids.has(x.id))return false;
-      ids.add(x.id);return true;
+      const prev=ids.get(x.id);
+      if(prev){
+        if(prev.events||!x.events||prev.hero.join()!==x.hero.join())return false;
+        updated++;
+      }
+      ids.set(x.id,x);return true;
     });
-    return {all:[...older,...fresh].sort((x,y)=>x.time-y.time||x.id.length-y.id.length||x.id.localeCompare(y.id)),
+    return {updated,all:[...ids.values()].sort((x,y)=>x.time-y.time||x.id.length-y.id.length||x.id.localeCompare(y.id)),
       fresh,duplicates:newer.length-fresh.length};
   }
   function summary(hands){
@@ -1215,6 +1280,7 @@ if(typeof module!=='undefined')module.exports=scenarioFactory;
 const $=s=>document.querySelector(s);
 const P=Poker;
 const paths={
+  bank:'M4 5h15V3L4 5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h17V7H4m17 4h-6v6h6m-3-3h-1',
   stats:'M4 20v-7m5 7V3m5 17V8m5 12V5',
   upload:'M12 16V3M6 9l6-6 6 6M3 16v5h18v-5',
   analysis:'M3 3v17h18 M7 15l5-6 4 3 5-7m-5 0h5v5',
@@ -1395,7 +1461,7 @@ function stats(){
   if(stats.n)connectCurve(hands,stats);
   renderHands(hands);
 }
-function curveView(s){
+function curveView(s,label='рук'){
   const hi=s.curve.reduce((a,b)=>Math.max(a,b)),lo=s.curve.reduce((a,b)=>Math.min(a,b)),span=hi-lo||1;
   const y=x=>15+170*(hi-x)/span;
   const points=s.curve.map((v,i)=>`${(i*960/s.n).toFixed(2)},${y(v).toFixed(2)}`).join(' ');
@@ -1408,9 +1474,9 @@ function curveView(s){
       <path stroke="#9aa5b8" opacity=".65" d="M0 ${y(0)}H960"/>
       <polyline points="${points}" stroke-linejoin="round" vector-effect="non-scaling-stroke" fill="none" stroke="var(--green)" stroke-width="2.5"/>
     </svg><i id="marker"></i><div class="labels"><span>${num(hi,1)}</span><span>${num((hi+lo)/2,1)}</span><span>${num(lo,1)}</span></div>
-    </div><div class="between scale"><span>0</span><span>${num(s.n,0)} рук</span></div></div>`;
+    </div><div class="between scale"><span>0</span><span>${num(s.n,0)} ${label}</span></div></div>`;
 }
-function connectCurve(hands,s){
+function connectCurve(hands,s,suffix='BB'){
   let index=s.n;
   const curve=$('.curve');
   function mark(i){
@@ -1418,7 +1484,7 @@ function connectCurve(hands,s){
     const hand=hands[index-1];
     $('#marker').style.left=(100*index/s.n)+'%';
     curve.setAttribute('aria-valuenow',index);
-    $('#pointLabel').textContent=(hand?'№ '+index+' · '+hand.pos+' · '+signed(hand.net)+' BB · ':'')+'Итого '+signed(s.curve[index])+' BB';
+    $('#pointLabel').textContent=(hand?'№ '+index+' · '+(hand.pos||moneyDay(hand.date))+' · '+signed(hand.net)+' '+suffix+' · ':'')+'Итого '+signed(s.curve[index])+' '+suffix;
   }
   mark(index);
   curve.onpointermove=curve.onpointerdown=e=>{
@@ -1434,7 +1500,7 @@ function renderHands(hands){
   $('#played').innerHTML=`<div class="between">${heading('Сыгранные руки','cards')}
     <div class="row">${start?btn('Назад','list:'+(listPage-1),'','flat'):''}${start+20<hands.length?btn('Далее','list:'+(listPage+1),'next','flat'):''}</div></div>
     <p>Кнопка «Разобрать» открывает последнее решение об оплате одной ставки после флопа против одного соперника. Диапазон задаётся вручную.</p>
-    ${shown.map(h=>`<div class="record"><div>${statDate(h.time)} · ${h.pos}</div><div>${handText(h.hero)}</div><div>${handText(h.board)||'Префлоп'}</div>
+    ${shown.map(h=>`<div class="record"><div>${statDate(h.time)} · ${h.pos}${h.events?.length?'<br>'+btn('Повтор','movie:'+h.id,'play','flat'):''}</div><div>${handText(h.hero)}</div><div>${handText(h.board)||'Префлоп'}</div>
       <b class="${valueClass(h.net)}">${signed(h.net)} BB</b>
       <div>${h.spot?btn('Разобрать','replay:'+h.id):h.showdown?'Вскрытие':'—'}</div></div>`).join('')}`;
 }
@@ -1493,11 +1559,11 @@ function importDialog(type){
         if(data.done){$('#importStatus').textContent='Пересчёт '+data.done+' из '+data.total;return;}
         if(data.error){$('#importStatus').textContent=data.error;cancelImport();return;}
         const batch=data.result;
-        const {fresh,duplicates}=txt?Records.merge(played,batch.hands):batch;
+        const {fresh,duplicates,updated=0}=txt?Records.merge(played,batch.hands):batch;
         pendingBatch={txt,fresh};
         transfer.terminate();transfer=null;
         const skipped=Object.values(batch.errors).reduce((a,b)=>a+b,0);
-        $('#importStatus').textContent=`Новых ${fresh.length} · Повторов ${duplicates} · Пропущено ${skipped}`;
+        $('#importStatus').textContent=`Новых ${fresh.length-updated} · Обновлено ${updated} · Повторов ${duplicates} · Пропущено ${skipped}`;
         const cash=fresh.filter(x=>!(txt?x.mtt:x.g.mtt)).length;
         $('#importReport').innerHTML=Object.entries(batch.errors).map(([why,n])=>`<p>${escaped(why)} · ${n}</p>`).join('')+
           (fresh.length?`<p>Кэш ${cash} · Турниры ${fresh.length-cash}</p>${btn('Добавить','acceptImport','check','primary')}`:'')+btn('Другие файлы','import:'+type,'','flat');
@@ -1523,7 +1589,7 @@ function acceptImport(){
     historyMode=+fresh[0].g.mtt;
     resetSplit();historyView();
   }
-  notify('Добавлено раздач · '+fresh.length);
+  notify('Обработано раздач · '+fresh.length);
 }
 function resetSplit(){hiddenTest=false;lockedThreshold=null;}
 function testView(items){
@@ -1608,7 +1674,180 @@ function drillResult({r,d,g,call,loss,oldLoss},h){
     <p>Потеря EV — разница с лучшим решением в этой модели.</p>`;
 }
 
-const modes={analysis:'Анализ',trainer:'Тренажёр',solver:'Солвер',stats:'Статистика',history:'История'};
+// Cash flows are stored as decimal amounts in their original currency.
+// Do not infer a tournament cash prize from chip movements or a bust-out.
+function ledgerFactory(){
+  const currencies=['USD','EUR','GBP','CAD','UAH','RUB'];
+  const day=time=>new Date(time).toISOString().slice(0,10);
+  const money=n=>Math.round(n*100)/100;
+  function groups(hands){
+    const byId=new Map();
+    for(const h of hands){
+      if(!h.mtt&&(!h.currency||!Number.isFinite(h.realNet)||!h.bb))continue;
+      if(h.mtt&&!h.tourId)continue;
+      const date=day(h.time);
+      const id=h.mtt?'t'+h.tourId:'c'+date+'-'+h.currency+'-'+h.bb;
+      const row=byId.get(id)||{id,date,mtt:h.mtt,room:'PokerStars',currency:h.currency,
+        cost:h.buyIn??null,bb:h.bb,count:0,net:0,paid:null,prize:null};
+      if(!h.mtt)row.net=money(row.net+h.realNet);
+      row.count++;
+      if(date<row.date)row.date=date;
+      byId.set(id,row);
+    }
+    return [...byId.values()];
+  }
+  function clean(row){
+    const date=new Date(row.date);
+    if(!Number.isFinite(+date)||day(+date)!==row.date)throw Error('Проверьте дату.');
+    if(!currencies.includes(row.currency))throw Error('Выберите валюту.');
+    if(!row.room||row.room.length>40||!/[\p{L}\p{N}]/u.test(row.room[0]))throw Error('Название рума должно начинаться с буквы или цифры.');
+    const value=v=>{
+      if(v===''||!Number.isFinite(+v)||Math.abs(+v)>1e9)throw Error('Укажите суммы до 1 миллиарда включительно.');
+      return money(+v);
+    };
+    if(!row.mtt)return {...row,net:value(row.net)};
+    const cost=value(row.cost),prize=value(row.prize),bonus=value(row.bonus);
+    if(Math.min(cost,prize,bonus)<0)throw Error('Суммы турнира не могут быть отрицательными.');
+    return {...row,cost,prize,bonus,net:money(prize+bonus-cost),paid:prize>0};
+  }
+  function combine(hands,entries){
+    const grouped=groups(hands);
+    const saved=new Map(entries.map(x=>[x.id,x]));
+    const cash=grouped.filter(x=>!x.mtt);
+    const pending=grouped.filter(x=>x.mtt&&!saved.has(x.id));
+    return {pending,rows:cash.concat(entries).sort((a,b)=>a.date.localeCompare(b.date))};
+  }
+  function stats(rows){
+    const n=rows.length;
+    let peak=0,net=0,drawdown=0,cost=0,paid=0,wins=0,curve=[0];
+    for(const r of rows){
+      net=money(net+r.net);peak=Math.max(peak,net);drawdown=Math.max(drawdown,money(peak-net));
+      if(r.mtt){cost=money(cost+r.cost);paid+=+r.paid;}
+      if(r.net>0)wins++;
+      curve.push(net);
+    }
+    return {n,curve,net,drawdown,cost,roi:cost>0?net/cost:null,itm:n?paid/n:null,avg:n?net/n:0,wins};
+  }
+  return {currencies,clean,combine,stats,day};
+}
+if(typeof module!=='undefined')module.exports=ledgerFactory;
+
+const Ledger=ledgerFactory();
+let entries=[],bookType=0,currency='USD',bookPage=0,bookDraft=null,bookRoom='',pendingPage=0;
+try{entries=JSON.parse(localStorage.getItem('riverlab-ledger')||'[]');}catch{}
+const moneyDay=date=>date.split('-').reverse().join('.');
+const bookOptions=(values,selected)=>values.map(x=>`<option ${x===selected?'selected':''} value="${escaped(x)}">${escaped(x||'Все румы')}</option>`).join('');
+function ledgerRows(){
+  return Ledger.combine(played,entries).rows.filter(r=>r.currency===currency&&+r.mtt===bookType&&(!bookRoom||bookRoom===r.room));
+}
+function bank(){
+  const {rows,pending}=Ledger.combine(played,entries);
+  if(pendingPage*8>=pending.length)pendingPage=0;
+  const rooms=[...new Set(rows.map(x=>x.room))];
+  if(!rooms.includes(bookRoom))bookRoom='';
+  const data=ledgerRows(),s=Ledger.stats(data);
+  if(bookPage*20>=data.length)bookPage=0;
+  const numbers=bookType?
+    [['Турниров',s.n],['Результат',signed(s.net),valueClass(s.net)],['Вложено',num(s.cost,2)],['ROI',pct(s.roi)],['ITM',pct(s.itm)],['Просадка',num(s.drawdown,2)]]:
+    [['Записей',s.n],['Результат',signed(s.net),valueClass(s.net)],['В среднем',signed(s.avg)],['В плюсе',s.wins],['В минусе',data.filter(r=>r.net<0).length],['Просадка',num(s.drawdown,2)]];
+  main.innerHTML=top('Банкролл',btn('Как считать','bookHelp','help','flat')+btn('Добавить','bookAdd','plus','primary'))+`
+    <div class="between filters">${segments(['Кэш','Турниры'],bookType,'bookType')}
+    <div class="row"><select name="bookRoom" aria-label="Покер-рум">${bookOptions(['',...rooms],bookRoom)}</select>
+    <select name="currency" aria-label="Валюта">${bookOptions(Ledger.currencies,currency)}</select></div></div>
+    ${bookType&&pending.length?`<section class="pending"><div class="between">${heading('Без результата · '+pending.length,'history')}
+      <div class="row">${pendingPage?btn('Назад','pendingPage:'+(pendingPage-1),'','flat'):''}${pending.length>(pendingPage+1)*8?btn('Далее','pendingPage:'+(pendingPage+1),'next','flat'):''}</div></div>
+      <p>Турниры из импорта PokerStars по всем валютам. Подтвердите затраты и выплаты, чтобы включить турнир в отчёт.</p>
+      ${pending.slice(pendingPage*8,pendingPage*8+8).map(r=>`<div class="between bookline"><span>${moneyDay(r.date)} · № ${r.id.slice(1)} · ${r.cost==null?'Вход не указан':num(r.cost,2)+' '+r.currency}</span>${btn('Внести итог','bookEdit:'+r.id,'plus','chip')}</div>`).join('')}
+    </section>`:''}
+    <section class="performance"><div class="between">${heading('Накопленный результат · '+currency,'trend')}${data.length?btn('Скачать CSV','bookCsv','download','flat'):''}</div>
+    ${s.n?`<div class="numbers">${numbers.map(([name,v,cls])=>`<div>${name}<b class="${cls||''}">${v}</b></div>`).join('')}</div>
+    ${curveView(s,bookType?'турниров':'записей')}`:`<p>В выбранной валюте ещё нет записей. Добавьте результат вручную или импортируйте историю PokerStars.</p>${btn('Перейти к импорту','toStats','upload')}`}
+    <p>${bookType?'ROI учитывает призы и баунти. Для ITM учитывается только основная призовая выплата.':'Кэш PokerStars группируется по дню, валюте и большому блайнду. Не вносите те же руки вручную.'} Денежные суммы указаны в ${currency}.</p></section>
+    ${!s.n?'':`<section><div class="between">${heading(bookType?'Турниры':'Результаты кэша','bank')}
+    <div class="row">${bookPage?btn('Назад','bookPage:'+(bookPage-1),'','flat'):''}${s.n>(bookPage+1)*20?btn('Далее','bookPage:'+(bookPage+1),'next','flat'):''}</div></div>
+    ${data.slice().reverse().slice(bookPage*20,bookPage*20+20).map(r=>`<div class="bookline between">
+      <span>${moneyDay(r.date)} · ${escaped(r.room)}${r.id.startsWith('t')?' № '+r.id.slice(1):''}<br>
+      ${r.mtt?`Затраты ${num(r.cost,2)} · Приз ${num(r.prize,2)} · Баунти ${num(r.bonus,2)}`:r.id.startsWith('c')?`BB ${r.bb} · Рук ${r.count}`:'Ручная запись'}</span>
+      <div class="row"><b class="${valueClass(r.net)}">${signed(r.net)}</b>${r.id.startsWith('c')?'':btn('Изменить','bookEdit:'+r.id,'','flat')}</div>
+    </div>`).join('')}</section>`}`;
+  if(s.n)connectCurve(data,s,currency);
+}
+function editBook(id){
+  const existing=entries.find(x=>x.id===id);
+  const imported=Ledger.combine(played,entries).pending.find(x=>x.id===id);
+  const now=new Date();
+  const row=existing||imported||{id:'m'+Date.now(),date:Ledger.day(+now-now.getTimezoneOffset()*60000),
+    currency,room:bookRoom||'PokerStars',mtt:!!bookType};
+  bookDraft=row;
+  const cur=row.currency||currency;
+  showDialog(row.mtt?'Результат турнира':'Результат кэш-сессии',`<form id="bookForm">
+    <div class="money"><label>Дата<input type="date" name="date" value="${row.date}" required></label>
+    <label>Валюта<select name="cur">${bookOptions(Ledger.currencies,cur)}</select></label></div>
+    <label>Рум<input type="text" name="room" maxlength="40" value="${escaped(row.room)}" required></label>
+    ${row.mtt?`<p>Укажите общую сумму всех входов, повторных входов и комиссий. Основной приз и баунти вносите отдельно.</p>
+    ${field('Затраты','cost',row.cost??'','')}${field('Основной приз','prize',row.prize??'','')}${field('Баунти','bonus',row.bonus??0,'')}`:
+      `<p>Чистый результат с учётом рейка. Убыток укажите со знаком минус.</p><label>Результат<input type="number" name="net" step="any" value="${row.net??''}" required></label>`}
+    <p id="moneyError" role="alert"></p>
+    <div class="between"><button type="submit" class="primary">Сохранить итог</button>${existing?'<button type="button" class="flat" data-act="bookDelete">Удалить</button>':''}</div>
+    </form>`);
+  $('#bookForm').onsubmit=e=>{
+    e.preventDefault();
+    const f=Object.fromEntries(new FormData(e.target));
+    try{
+      const entry=Ledger.clean({id:row.id,mtt:row.mtt,date:f.date,room:f.room.trim(),currency:f.cur,
+        ...(row.mtt?{cost:f.cost,prize:f.prize,bonus:f.bonus}:{net:f.net})});
+      saveEntries([...entries.filter(x=>x.id!==entry.id),entry],entry.currency);
+    }catch(error){$('#moneyError').textContent=error.message;}
+  };
+}
+function saveEntries(items,cur){
+  try{localStorage.setItem('riverlab-ledger',JSON.stringify(items));}
+  catch{showDialog('Запись не сохранена','<p>Проверьте доступ к локальному хранилищу и свободное место.</p>');return;}
+  entries=items;currency=cur;bookPage=0;pendingPage=0;bookRoom='';modal.close();bank();
+}
+function bookAction(key,v){
+  switch(key){
+    case 'bookType':bookType=+v;pendingPage=0;bookPage=0;bank();break;
+    case 'bookPage':bookPage=+v;bank();break;
+    case 'pendingPage':pendingPage=+v;bank();break;
+    case 'bookAdd':case 'bookEdit':editBook(v);break;
+    case 'bookDelete':showDialog('Удалить запись?',`<p>${moneyDay(bookDraft.date)} · ${escaped(bookDraft.room)} · ${signed(bookDraft.net)} ${bookDraft.currency}</p>${btn('Удалить итог','bookConfirm','trash')}`);break;
+    case 'bookConfirm':saveEntries(entries.filter(x=>x.id!==bookDraft.id),currency);break;
+    case 'bookCsv':{
+      const rows=ledgerRows().map(r=>[r.date,'"'+r.room.replaceAll('"','""')+'"',r.currency,r.mtt?'MTT':'cash',r.cost??'',r.prize??'',r.bonus??'',r.net].join(','));
+      downloadCsv('RiverLab-results.csv','date,room,currency,mode,cost,prize,bounty,net\n'+rows.join('\n'));break;
+    }
+    case 'bookHelp':showDialog('Учёт результатов',`<p>На графике показан накопленный результат игры с нуля. Пополнения и выводы денег сюда не входят. У каждой валюты отдельный отчёт.</p>
+      <p>Кэш из новых импортов со стандартным кодом валюты учитывается автоматически. В других румах можно внести итог сессии вручную.</p>
+      <p>Для турниров подтвердите стоимость входа с комиссиями, повторными входами и призовыми. Результат равен призу и баунти за вычетом всех затрат. ROI — суммарный результат, делённый на затраты. ITM — доля турниров с основным призом. Результаты турниров без денежной записи не учитываются.</p>
+      <p>Просадка — наибольшее падение результата от предыдущего максимума. Внутри одного дня порядок зависит от последовательности записей. Экспорт CSV охватывает выбранные формат, рум и валюту.</p>`);break;
+  }
+}
+
+// An anonymized hand timeline. Street transitions reveal only cards dealt so far.
+let replayHand=null,frame=0;
+function handMovie(id){
+  replayHand=played.find(h=>h.id===id);frame=0;
+  showDialog('Повтор раздачи',`<div id="player"></div>
+    <input type="range" name="frame" aria-label="Действие в раздаче" min="0" max="${replayHand.events.length-1}" value="0">
+    <div class="between"><div class="row">${btn('Назад','step:-1') }${btn('Далее','step:1','next')}</div>
+    ${replayHand.spot?btn('Разобрать','replay:'+id,'analysis','primary'):''}</div>`,'wide');
+  showFrame();
+}
+function showFrame(){
+  const h=replayHand,[streetIndex]=h.events[frame];
+  const labels={'small blind':'малый блайнд','big blind':'большой блайнд','the ante':'анте',raises:'рейз до',calls:'колл',bets:'ставка',folds:'фолд',checks:'чек',collect:'получает',refund:'возврат'};
+  const end=frame===h.events.length-1;
+  $('#player').innerHTML=`<div class="between"><h3>${h.pos} · ${handText(h.hero)}</h3><span>${street(streetIndex)} · ${frame+1} / ${h.events.length}</span></div>
+    ${cardRow(h.board.slice(0,streetIndex),5)}
+    <div class="steps">${h.events.slice(Math.max(0,frame-4),frame+1).map(([n,seat,move,val,pot])=>`<div class="between"><span>${move==='board'?street(n):`${seat?'Место '+seat:'Вы'} · ${labels[move]} ${val?num(val,2)+' BB':''}`}</span><b>${move==='collect'?'':num(pot,2)+' BB'}</b></div>`).join('')}</div>
+    <p>${end?'Ваш результат '+signed(h.net)+' BB':'Справа указан банк после действия, до вычета рейка.'}</p>`;
+  $('input[name=frame]').value=frame;
+  $('[data-act="step:-1"]').disabled=frame===0;
+  $('[data-act="step:1"]').disabled=end;
+}
+
+const modes={analysis:'Анализ',trainer:'Тренажёр',solver:'Солвер',stats:'Статистика',bank:'Банкролл',history:'История'};
 const main=$('main'), modal=$('dialog');
 const base={pot:12,bet:6,rake:0,cap:0,mtt:false,stacks:[20,32,8],prizes:[500,300,200]};
 const defaults=()=>({...structuredClone(base),hero:P.parse('AhKh'),board:P.parse('Qh9s4h'),keys:[...P.matrix],exact:null});
@@ -1624,7 +1863,7 @@ function render(){
   if(page!=='analysis')review=null;
   if(page!=='trainer')drill=null;
   $('nav').innerHTML=Object.entries(modes).map(([k,v])=>`<a href="#${k}" class="${k===page?'current':''}">${icon(k)}${v}</a>`).join('');
-  ({analysis,trainer,solver,stats,history:historyView})[page]();
+  ({analysis,trainer,solver,stats,bank,history:historyView})[page]();
 }
 function analysis(){
   const g=game;
@@ -1910,7 +2149,11 @@ function openGame(g){
 }
 function handle(action){
   const [key,v]=action.split(':'),n=Number(v),g=active();
+  if(key.startsWith('book')||key==='pendingPage'){bookAction(key,v);return;}
   switch(key){
+    case 'toStats':gameType=bookType;demo=false;positionFilter='Все';onlySpots=false;listPage=0;location.hash='stats';break;
+    case 'movie':handMovie(v);break;
+    case 'step':frame=Math.max(0,Math.min(replayHand.events.length-1,frame+n));showFrame();break;
     case 'gameType':case 'demo':case 'period':case 'position':case 'onlySpots':changeStats(key,v);break;
     case 'startDrills':startDrills();if(page==='trainer')trainer();break;
     case 'endDrill':drill=null;location.hash='stats';break;
@@ -1920,7 +2163,7 @@ function handle(action){
     case 'replay':replay(v);break;
     case 'backStats':location.hash='stats';break;
     case 'list':listPage=n;renderHands(selectedHands().filter(h=>positionFilter==='Все'||h.pos===positionFilter));$('#played').scrollIntoView();break;
-    case 'clearHands':showDialog('Удалить импортированные раздачи?',`<p>Будут удалены кэш и турниры на этом устройстве. Сохранённые сценарии останутся в истории.</p>${btn('Удалить все раздачи','removePlayed','trash')}`);break;
+    case 'clearHands':showDialog('Удалить импортированные раздачи?',`<p>Будут удалены импортированные руки и рассчитанные по ним кэш-результаты. Сохранённые сценарии и введённые вручную итоги останутся.</p>${btn('Удалить все раздачи','removePlayed','trash')}`);break;
     case 'removePlayed':modal.close();if(storePlayed([]))changeStats('gameType',gameType);break;
     case 'import':importDialog(v);break;
     case 'acceptImport':acceptImport();break;
@@ -2007,6 +2250,11 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('input',e=>{
   const {name,value}=e.target,g=active();
+  if(name==='currency'||name==='bookRoom'){
+    if(name==='currency')currency=value;else bookRoom=value;
+    bookPage=0;bank();return;
+  }
+  if(name==='frame'){frame=+value;showFrame();return;}
   if(name==='drillRange'){drill.range=+value;drillView();return;}
   if(name==='search'){rankFilter='';query=value;freqRows();return;}
   if(name==='threshold'){threshold=+value;historyStats();return;}

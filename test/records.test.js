@@ -88,3 +88,42 @@ test('Chronological split uses unique scenarios regardless of range ordering',()
   const decisions=[{r:{eq:.35},d:{threshold:.30,ev:3}},{r:{eq:.1},d:{threshold:.2,ev:-2}}];
   assert.deepEqual(scenarios.compare(decisions,5),{calls:1,avg:1.5,always:.5});
 });
+
+const book=require('../src/ledger')();
+test('Cash is accounted in real currency by day and stake. Tournaments await results.',()=>{
+  const {pending,rows}=book.combine(hands,[]);
+  assert.equal(pending.length,1);
+  assert.equal(pending[0].cost,5.5);
+  assert.equal(pending[0].currency,'USD');
+  assert.equal(rows.length,1);
+  assert.equal(rows[0].net,3.6);
+  const row=book.clean({...pending[0],prize:10,bonus:1});
+  assert.equal(book.combine(hands,[row]).pending.length,0);
+  assert.equal(row.net,5.5);
+  assert.equal(book.combine([cash,{...cash,bb:.25}],[]).rows.length,2);
+});
+test('ROI uses total cost including fees. A bounty alone does not count toward ITM.',()=>{
+  const a=book.clean({...book.combine(hands,[]).pending[0],prize:10,bonus:1});
+  const b=book.clean({...a,id:'t102',cost:4.5,prize:0,bonus:1});
+  const s=book.stats([a,b]);
+  assert.equal(s.roi,.2);assert.equal(s.itm,.5);assert.equal(s.cost,10);assert.equal(s.net,2);
+  assert.equal(s.drawdown,3.5);
+  assert.throws(()=>book.clean({...a,cost:-1}));
+  assert.throws(()=>book.clean({...a,room:'=invalid'}));
+  assert.equal(book.stats([]).roi,null);
+});
+test('Timeline records street and amount, without raw lines or nicknames',()=>{
+  assert.equal(cash.events.length,17);
+  assert.deepEqual(cash.events[3],[0,0,'raises',6,8]);
+  assert.deepEqual(cash.events[8],[3,0,'calls',2,16]);
+  assert.deepEqual(cash.events.at(-2),[5,0,'refund',10,16]);
+  assert.ok(!JSON.stringify(cash.events).includes('Example'));
+});
+test('Reimport enriches old hands without double-counting',()=>{
+  const old={...cash,events:undefined,currency:undefined,bb:undefined};
+  const result=records.merge([old],[cash,cash]);
+  assert.equal(result.all.length,1);
+  assert.equal(result.updated,1);
+  assert.equal(result.duplicates,1);
+  assert.equal(result.all[0].events.length,17);
+});

@@ -24,7 +24,11 @@ function recordsFactory(poker) {
     const id = head.match(/^PokerStars(?: Zoom)? Hand #(\d+):/i)?.[1];
     const date = head.match(/(\d{4})\/(\d\d)\/(\d\d) (\d\d?):(\d\d):(\d\d)/);
     const blind = head.match(/\([\$€£]?[\d.,]+\/([\$€£]?[\d.,]+)(?: [A-Z]{3})?\)/);
-    const mtt = /Tournament #/i.test(head);
+    const tourId = head.match(/Tournament #(\d+)/i)?.[1];
+    const mtt = !!tourId;
+    const fee = head.match(/Tournament #\d+,\s+((?:[$€£]?[\d.]+\+)*[$€£]?[\d.]+)\s+(USD|EUR|GBP|CAD)\b/);
+    const currency = mtt?fee?.[2]:head.match(/ (USD|EUR|GBP|CAD)\)/)?.[1];
+    const buyIn = fee?fee[1].split('+').reduce((s,v)=>s+amount(v),0):null;
     if(!id || !date || !blind || !/Hold'em No Limit/i.test(head)) fail('Нужна история NL Hold’em');
     const time = Date.UTC(+date[1],date[2]-1,+date[3],+date[4],+date[5],+date[6]);
     const bb = amount(blind[1]);
@@ -36,6 +40,12 @@ function recordsFactory(poker) {
     const hero = lineCards(heroLine);
     const button = Number(lines.find(x=>x.startsWith('Table '))?.match(/Seat #(\d+) is the button/)?.[1]);
     const players = new Map();
+    const events=[];
+    // Event tuple: street, seat (0 denotes hero), action, amount and running pot in BB.
+    function event(who,move,value=0){
+      const seat=who===name?0:players.get(who)?.seat;
+      events.push([board.length,seat,move,+(value/bb).toFixed(5),+((pot-returned-awarded)/bb).toFixed(5)]);
+    }
     let pot=0, net=0, board=[], raised=false, vpip=false, pfr=false;
     let actionCount=0, returned=0, paid=0, awarded=0, firstRaise=0, threeBet=null;
     let streetBets=0, high=0, spot=null, showdown=false;
@@ -54,7 +64,7 @@ function recordsFactory(poker) {
       if(/^\*\*\* (FLOP|TURN|RIVER) \*\*\*/.test(line)){
         const next=lineCards(line);
         if(next.length!==(board.length?board.length+1:3)||board.some((c,i)=>next[i]!==c))fail('Неверный борд');
-        board=next;high=0;streetBets=0;
+        board=next;high=0;streetBets=0;event(null,'board');
         for(const p of players.values())p.put=0;
         continue;
       }
@@ -64,7 +74,7 @@ function recordsFactory(poker) {
       if(refund){
         const value=amount(refund[1]);
         if(!players.has(refund[2]))fail('Неизвестный возврат');
-        returned+=value;
+        returned+=value;event(refund[2],'refund',value);
         if(refund[2]===name)net+=value;
         continue;
       }
@@ -72,7 +82,7 @@ function recordsFactory(poker) {
       if(win){
         const value=amount(win[2]);
         if(!players.has(win[1]))fail('Неизвестный получатель');
-        awarded+=value;
+        awarded+=value;event(win[1],'collect',value);
         if(win[1]===name)net+=value;
         continue;
       }
@@ -86,7 +96,7 @@ function recordsFactory(poker) {
         const post=command.match(/^posts (small blind|big blind|the ante) ([\d.,$€£]+)/);
         if(!post)fail('Нестандартные блайнды');
         const value=amount(post[2]);
-        pay(p,value);
+        pay(p,value);event(playerName,post[1],value);
         if(post[1]!=='the ante'){
           p.put+=value;
           high=Math.max(high,p.put);
@@ -109,6 +119,7 @@ function recordsFactory(poker) {
           spot={board:[...board],pot:(pot-high)/bb,bet:high/bb,call:move==='calls'};
         }
       }
+      if(move==='folds'||move==='checks')event(playerName,move);
       if(move==='folds'){p.live=false;continue;}
       if(move==='checks')continue;
       let delta;
@@ -118,7 +129,7 @@ function recordsFactory(poker) {
         if(!board.length)firstRaise++;
       }else delta=amount(command.split(' ')[1]);
       if(move!=='calls')streetBets++;
-      pay(p,delta);p.put+=delta;high=Math.max(high,p.put);
+      pay(p,delta);p.put+=delta;high=Math.max(high,p.put);event(playerName,move,move==='raises'?p.put:delta);
     }
     const end=lines.slice(summary).find(x=>x.startsWith('Total pot '))||'';
     const total=end.match(/^Total pot ([\d.,$€£]+).*?\| Rake ([\d.,$€£]+)/);
@@ -127,7 +138,7 @@ function recordsFactory(poker) {
     if(Math.abs(paid-(pot-returned))>1e-5 || Math.abs(paid-awarded-amount(total[2]))>1e-5)fail('Не сходится сумма банка');
     if(!name || !players.has(name) || hero.length!==2 || new Set([...hero,...board]).size!==hero.length+board.length)fail('Нет корректных карт игрока');
     const pos=position([...players.values()].map(p=>p.seat),button,players.get(name).seat);
-    return {id,time,mtt,pos,hero,board,net:Math.round(net/bb*1e6)/1e6,vpip,pfr,threeBet,
+    return {id,time,mtt,pos,hero,board,bb,currency,buyIn,tourId,events,realNet:+net.toFixed(5),net:Math.round(net/bb*1e6)/1e6,vpip,pfr,threeBet,
       active:actionCount>0,showdown:showdown&&players.get(name).live,spot};
   }
   function parseFile(text){
@@ -142,12 +153,17 @@ function recordsFactory(poker) {
     return {hands,errors};
   }
   function merge(older,newer){
-    const ids=new Set(older.map(x=>x.id));
+    const ids=new Map(older.map(x=>[x.id,x]));
+    let updated=0;
     const fresh=newer.filter(x=>{
-      if(ids.has(x.id))return false;
-      ids.add(x.id);return true;
+      const prev=ids.get(x.id);
+      if(prev){
+        if(prev.events||!x.events||prev.hero.join()!==x.hero.join())return false;
+        updated++;
+      }
+      ids.set(x.id,x);return true;
     });
-    return {all:[...older,...fresh].sort((x,y)=>x.time-y.time||x.id.length-y.id.length||x.id.localeCompare(y.id)),
+    return {updated,all:[...ids.values()].sort((x,y)=>x.time-y.time||x.id.length-y.id.length||x.id.localeCompare(y.id)),
       fresh,duplicates:newer.length-fresh.length};
   }
   function summary(hands){

@@ -1,4 +1,4 @@
-const modes={analysis:'Анализ',trainer:'Тренажёр',solver:'Солвер',stats:'Статистика',history:'История'};
+const modes={analysis:'Анализ',trainer:'Тренажёр',solver:'Солвер',stats:'Статистика',bank:'Банкролл',history:'История'};
 const main=$('main'), modal=$('dialog');
 const base={pot:12,bet:6,rake:0,cap:0,mtt:false,stacks:[20,32,8],prizes:[500,300,200]};
 const defaults=()=>({...structuredClone(base),hero:P.parse('AhKh'),board:P.parse('Qh9s4h'),keys:[...P.matrix],exact:null});
@@ -14,7 +14,7 @@ function render(){
   if(page!=='analysis')review=null;
   if(page!=='trainer')drill=null;
   $('nav').innerHTML=Object.entries(modes).map(([k,v])=>`<a href="#${k}" class="${k===page?'current':''}">${icon(k)}${v}</a>`).join('');
-  ({analysis,trainer,solver,stats,history:historyView})[page]();
+  ({analysis,trainer,solver,stats,bank,history:historyView})[page]();
 }
 function analysis(){
   const g=game;
@@ -300,7 +300,11 @@ function openGame(g){
 }
 function handle(action){
   const [key,v]=action.split(':'),n=Number(v),g=active();
+  if(key.startsWith('book')||key==='pendingPage'){bookAction(key,v);return;}
   switch(key){
+    case 'toStats':gameType=bookType;demo=false;positionFilter='Все';onlySpots=false;listPage=0;location.hash='stats';break;
+    case 'movie':handMovie(v);break;
+    case 'step':frame=Math.max(0,Math.min(replayHand.events.length-1,frame+n));showFrame();break;
     case 'gameType':case 'demo':case 'period':case 'position':case 'onlySpots':changeStats(key,v);break;
     case 'startDrills':startDrills();if(page==='trainer')trainer();break;
     case 'endDrill':drill=null;location.hash='stats';break;
@@ -310,7 +314,7 @@ function handle(action){
     case 'replay':replay(v);break;
     case 'backStats':location.hash='stats';break;
     case 'list':listPage=n;renderHands(selectedHands().filter(h=>positionFilter==='Все'||h.pos===positionFilter));$('#played').scrollIntoView();break;
-    case 'clearHands':showDialog('Удалить импортированные раздачи?',`<p>Будут удалены кэш и турниры на этом устройстве. Сохранённые сценарии останутся в истории.</p>${btn('Удалить все раздачи','removePlayed','trash')}`);break;
+    case 'clearHands':showDialog('Удалить импортированные раздачи?',`<p>Будут удалены импортированные руки и рассчитанные по ним кэш-результаты. Сохранённые сценарии и введённые вручную итоги останутся.</p>${btn('Удалить все раздачи','removePlayed','trash')}`);break;
     case 'removePlayed':modal.close();if(storePlayed([]))changeStats('gameType',gameType);break;
     case 'import':importDialog(v);break;
     case 'acceptImport':acceptImport();break;
@@ -397,6 +401,11 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('input',e=>{
   const {name,value}=e.target,g=active();
+  if(name==='currency'||name==='bookRoom'){
+    if(name==='currency')currency=value;else bookRoom=value;
+    bookPage=0;bank();return;
+  }
+  if(name==='frame'){frame=+value;showFrame();return;}
   if(name==='drillRange'){drill.range=+value;drillView();return;}
   if(name==='search'){rankFilter='';query=value;freqRows();return;}
   if(name==='threshold'){threshold=+value;historyStats();return;}

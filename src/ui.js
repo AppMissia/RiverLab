@@ -1,6 +1,7 @@
 const $=s=>document.querySelector(s);
 const P=Poker;
 const paths={
+  bank:'M4 5h15V3L4 5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h17V7H4m17 4h-6v6h6m-3-3h-1',
   stats:'M4 20v-7m5 7V3m5 17V8m5 12V5',
   upload:'M12 16V3M6 9l6-6 6 6M3 16v5h18v-5',
   analysis:'M3 3v17h18 M7 15l5-6 4 3 5-7m-5 0h5v5',
