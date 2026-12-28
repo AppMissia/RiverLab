@@ -24,10 +24,11 @@ const sampleHands=()=>{
   return list;
 };
 const samples=sampleHands();
-function selectedHands(){
+function selectedHands(ignoreHand=false){
   let all=demo?samples:played.filter(h=>+h.mtt===gameType);
-  if(period===1)all=all.slice(-100);
-  if(period===2)all=all.slice(-1000);
+  const recent=period?new Set(all.slice(period===1?-100:-1000)):null;
+  all=filteredReport(all,ignoreHand);
+  if(recent)all=all.filter(h=>recent.has(h));
   if(onlySpots)all=all.filter(x=>x.spot);
   return all.filter(h=>depthMatches(h)&&(!opponent||Object.values(h.rivals||{}).includes(opponent)));
 }
@@ -50,7 +51,7 @@ function stats(){
       <div class="row">${btn('Выбрать файлы','import:txt','upload','primary')}${btn('Посмотреть пример','demo','play')}</div></section>`;
     return;
   }
-  main.innerHTML+=reviewFilters()+`<section class="performance">
+  main.innerHTML+=reportControls()+reviewFilters()+`<section class="performance">
     <div class="between">${heading(positionFilter==='Все'?'Результат по раздачам':'Результат · '+positionFilter,'trend')}
     <button class="flat" data-act="statHelp">${icon('help',16)}Как читать</button></div>
     <div class="numbers">
@@ -67,8 +68,9 @@ function stats(){
         return !group.n?'':`<tr class="${pos===positionFilter?'chosen':''}"><td>${btn(pos,'position:'+pos,'','flat')}</td><td>${group.n}</td><td>${fmt(group.vpip)}</td><td>${fmt(group.pfr)}</td><td>${fmt(group.threeBet)}</td><td class="${valueClass(group.net)}">${signed(group.net)}</td><td>${signed(group.per100)}</td></tr>`;
       }).join('')}</tbody></table></div>
     </section>
-    ${profilePanel(hands)}${auditPanel(hands)}<section id="played"></section>
+    ${insightView(hands)}${profilePanel(hands)}${auditPanel(hands)}<section id="played"></section>
     ${demo?'':`<div class="between clean">${btn('Удалить импорт','clearHands','trash','flat')}${btn('Новый импорт','import:txt','upload','flat')}</div>`}`;
+  if($('#insights details'))$('#insights details').ontoggle=e=>{if(e.target.isConnected)showInsights=e.target.open;};
   if(stats.n)connectCurve(hands,stats);
   renderHands(hands);
 }
@@ -131,7 +133,7 @@ function statHelp(){
 }
 function changeStats(key,v){
   profilePage=0;
-  if(key==='resetFilters'||key==='gameType'||key==='demo'){depthFilter=0;opponent='';}
+  if(key==='resetFilters'||key==='gameType'||key==='demo'){clearReport();depthFilter=0;opponent='';}
   if(key==='resetFilters'){period=0;onlySpots=false;}
   if(key==='opponent')opponent=v||'';
   if(key==='gameType'){gameType=+v;demo=false;}

@@ -9,5 +9,13 @@
   document.querySelector('#flowBet').value='6';
   document.querySelector('#analyzeShot').click();
   while(!document.querySelector('#decision .metrics')?.innerText.includes('25,0%'))await wait();
+  document.querySelector('.studioTabs [href="#field"]').click();
+  while(!document.querySelector('[data-act=fieldRun]'))await wait();
+  document.querySelector('[data-act=fieldRun]').click();
+  while(document.querySelectorAll('.seatShare').length!==3)await wait();
+  document.querySelector('.studioTabs [href="#pressure"]').click();
+  while(document.querySelectorAll('.riskTable button').length!==12)await wait();
+  document.querySelector('.studioTabs [href="#variance"]').click();
+  while(!document.querySelector('#varianceReport .fan'))await wait();
   window.chrome.webview.postMessage('TestSuccess');
 })();

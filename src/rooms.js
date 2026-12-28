@@ -16,7 +16,7 @@ function bank(){
   const numbers=bookType?
     [['Турниров',s.n],['Результат',signed(s.net),valueClass(s.net)],['Вложено',num(s.cost,2)],['ROI',pct(s.roi)],['ITM',pct(s.itm)],['Просадка',num(s.drawdown,2)]]:
     [['Записей',s.n],['Результат',signed(s.net),valueClass(s.net)],['В среднем',signed(s.avg)],['В плюсе',s.wins],['В минусе',data.filter(r=>r.net<0).length],['Просадка',num(s.drawdown,2)]];
-  main.innerHTML=top('Банкролл',btn('Как считать','bookHelp','help','flat')+btn('Добавить','bookAdd','plus','primary'))+`
+  main.innerHTML=top('Банкролл',btn('Дисперсия','riskBook','trend')+btn('Как считать','bookHelp','help','flat')+btn('Добавить','bookAdd','plus','primary'))+`
     <div class="between filters">${segments(['Кэш','Турниры'],bookType,'bookType')}
     <div class="row"><select name="bookRoom" aria-label="Покер-рум">${bookOptions(['',...rooms],bookRoom)}</select>
     <select name="currency" aria-label="Валюта">${bookOptions(Ledger.currencies,currency)}</select></div></div>

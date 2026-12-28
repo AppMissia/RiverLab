@@ -6,22 +6,23 @@ let game=defaults(), river={...structuredClone(base),board:P.parse('Qh9s4h2c8d')
 let page, result, choice, graph=0, draft, job, solved, side=0, query='',historyMode=0,threshold=0;
 let quiz, quizMode=0,answer,score=[0,0],saved=[];
 try {saved=JSON.parse(localStorage.getItem('riverlab-v1')||'[]');}catch{}
-const active=()=>page==='turn'?turnGame:page==='push'?pushGame:page==='solver'?river:game;
+const active=()=>page==='field'?fieldGame:page==='turn'?turnGame:page==='push'?pushGame:page==='solver'?river:game;
 const modeBar=g=>segments(['Кэш','Турнир'],+g.mtt,'mode');
 const saveButton=()=>btn('Сохранить','save','save','primary');
 function render(){
   const routeName=location.hash.slice(1);
-  page=Object.hasOwn(modes,routeName)||['turn','push','library','flow'].includes(routeName)?routeName:'analysis';
+  page=Object.hasOwn(modes,routeName)||['turn','push','library','flow','field','pressure','variance'].includes(routeName)?routeName:'analysis';
+  if(page!=='field')stopField();
   if(page!=='flow')shots.release();
-  const tab=page==='flow'?'analysis':['turn','push'].includes(page)?'solver':page==='library'?'trainer':page;
+  const tab=['flow','field','pressure','variance'].includes(page)?'analysis':['turn','push'].includes(page)?'solver':page==='library'?'trainer':page;
   if(page!=='analysis')review=null;
   if(page!=='trainer')drill=null;
   $('nav').innerHTML=Object.entries(modes).map(([k,v])=>`<a href="#${k}" class="${k===tab?'current':''}">${icon(k)}${v}</a>`).join('');
-  ({analysis,trainer,solver,stats,bank,flow:shots.render,turn:lab,push:lab,library,history:historyView})[page]();
+  ({analysis,field:fieldView,pressure:pressureView,variance:varianceView,trainer,solver,stats,bank,flow:shots.render,turn:lab,push:lab,library,history:historyView})[page]();
 }
 function analysis(){
   const g=game;
-  main.innerHTML=top('Анализ раздачи','<a href="#flow" class="openShots" title="Ctrl+V">'+icon('picture')+'Скриншоты <kbd>Ctrl+V</kbd></a>'+btn('Примеры','examples','trainer','flat')+btn('Случайная','random','shuffle')+saveButton())+`
+  main.innerHTML=top('Анализ раздачи','<a href="#flow" class="openShots" title="Ctrl+V">'+icon('picture')+'Скриншоты <kbd>Ctrl+V</kbd></a>'+btn('Примеры','examples','trainer','flat')+btn('Случайная','random','shuffle')+saveButton())+studioTabs()+`
     ${g.shot?`<div class="between fromPhoto">${btn('К снимку № '+g.shot,'backPhoto:'+g.shot,'picture','flat')}<span>${g.mtt?'Введите все стеки и выплаты за места. ':''}Проверьте диапазон соперника перед разбором.</span></div>`:''}
     ${review?`<div class="call neutral replay">${icon('history')}<div><b>${review.demo?'Учебный пример':review.mtt?'Турнир':'Кэш'} · ${review.pos} · Ваше действие — ${review.call?'колл':'фолд'}</b>
     <p>Решение на момент ставки. Выберите предполагаемый диапазон соперника. Расчёт ведётся в BB без будущих ставок, рейка и ICM.</p></div>${btn('К статистике','backStats')}</div>`:''}
@@ -101,14 +102,14 @@ function chart(){
 }
 function pick(key,index){
   const g=active(),max=key==='board'?(page==='turn'?4:5):2,source=g[key]||[];
-  const dead=['hero','board','exact'].filter(k=>k!==key).flatMap(k=>g[k]||[]);
+  const dead=page==='field'?fieldDead(key):['hero','board','exact'].filter(k=>k!==key).flatMap(k=>g[k]||[]);
   draft={key,cards:[...source],index:Math.min(index,source.length),dead,max};
   showDeck();
 }
 function showDeck(){
   const {cards,key,dead,max,index}=draft;
   const valid=key==='board'?(page==='solver'||page==='turn'?cards.length===max:[0,3,4,5].includes(cards.length)):cards.length===2;
-  showDialog(({hero:'Ваша рука',board:'Карты борда',exact:'Карты соперника'})[key],`
+  showDialog(({hero:'Ваша рука',board:'Карты борда',exact:'Карты соперника'})[key]||'Карты игрока '+(+key.slice(4)+1),`
     <div class="selector">${cardRow(cards,max,'slot')}</div>
     <div class="deck">${[0,1,2,3].map(s=>[...P.ranks].reverse().map((_,i)=>{
       const c=(12-i)*4+s;
@@ -120,8 +121,8 @@ function showDeck(){
 }
 function rangeEditor(key,item){
   const g=active();
-  draft={key,keys:new Set(key==='library'?item?.keys||[]:g[key]),edit:item?.id,dead:key==='library'?[]:g.board.concat(g.hero||[])};
-  showDialog('Диапазон '+({library:'по позиции',keys:'соперника',ip:'в позиции',oop:'без позиции'})[key],`
+  draft={key,keys:new Set(key==='library'?item?.keys||[]:g[key]),edit:item?.id,dead:key==='library'?[]:page==='field'?fieldDead(key):g.board.concat(g.hero||[])};
+  showDialog('Диапазон '+(({lockKeys:'с фиксированным ответом',library:'по позиции',keys:'соперника',ip:'в позиции',oop:'без позиции'})[key]||'игрока '+(+key.slice(5)+1)),`
     <p>Выберите группы рук. Выше диагонали — одномастные (s), ниже — разномастные (o). На диагонали пары.</p>
     ${rangeControls()}<div class="row presets">${P.presets.map((p,i)=>btn(p.name,'preset:'+i)).join('')}${btn('Очистить','preset:4')}</div>
     <div class="matrix">${P.matrix.map(k=>btn(k,'toggle:'+k)).join('')}</div>
@@ -139,11 +140,11 @@ function solver(){
   const g=river;
   main.innerHTML=top('Солвер ривера',labTabs())+`<div class="layout solver"><section>
     <div class="between">${heading('Сценарий','cards')}${modeBar(g)}</div>
-    <p>${info('solver','Как работает солвер')} Соперник сыграл чек. Вы можете сделать чек или поставить. В ответ возможны колл и фолд.</p>
+    <p>${info('solver','Как работает солвер')} Соперник сыграл чек. Вы можете сделать чек или поставить. В ответ возможны колл, фолд и при включённой опции чек-рейз.</p>
     <div class="between board"><h3>Борд</h3>${btn('Случайный','random','shuffle','flat')}</div>
     ${cardRow(g.board,5,'board')}
     <div class="money">${['ip','oop'].map((k,i)=>`<div><h3>${i?'Соперник · OOP':'Вы · IP'}</h3>${btn(rangeName(g[k]),'range:'+k,'grid','full')}</div>`).join('')}</div>
-    ${stakes(g,true)}
+    ${stakes(g,true)}${raiseOptions(g)}
     <div class="between actions"><label>Итерации <select name="iterations">${[300,1200,5000].map(n=>`<option ${n===g.iterations?'selected':''}>${n}</option>`).join('')}</select></label>${btn('Рассчитать','run','play','primary')}</div>
     </section><section id="strategy"></section></div>
     <section id="frequencies" hidden></section>`;
@@ -165,18 +166,17 @@ function strategy(){
     <table class="choices"><thead><tr><th>Действие</th><th>Частота</th><th>Колл в ответ</th></tr></thead><tbody>
     ${r.lines.map((l,i)=>`<tr class="${branch===i?'chosen':''}"><td>${btn('Ставка '+l.bet+' BB','branch:'+i,'','flat')}</td><td style="color:${colors[i]}">${pct(l.ip.freq)}</td><td>${pct(l.oop.freq)}</td></tr>`).join('')}
     <tr><td>Чек</td><td style="color:var(--purple)">${pct(r.check)}</td><td>—</td></tr></tbody></table>
-    <h3>Ответ на ставку ${line.bet} BB</h3><div class="split"><i style="width:${100*line.oop.freq}%"></i></div>
-    <div class="between"><b class="good">Колл ${pct(line.oop.freq)}</b><b style="color:var(--purple)">Фолд ${pct(line.oop.freq===null?null:1-line.oop.freq)}</b></div>
+    ${raiseReport(r,line)}
     <div class="call neutral"><div><b>Ошибка равновесия ${num(r.gapA+r.gapB,5)}${unit(river)} ${info('solver','Как измеряется ошибка')}</b><p>Выгода от лучшего ответа для вас ${num(r.gapA,5)}, для соперника ${num(r.gapB,5)}${unit(river)} за раздачу. ${river.mtt||river.rake?'При переменной сумме выплат сходимость не гарантирована.':''}</p></div></div>`;
-  $('#frequencies').innerHTML=`<div class="between">${heading('Частоты по рукам','grid')}${segments(['Вы','Соперник'],side,'side')}</div>
+  $('#frequencies').innerHTML=`<div class="between">${heading('Частоты по рукам','grid')}${segments(river.allowRaise?['Ставка','Колл','Чек-рейз','На рейз']:['Вы','Соперник'],side,'side')}</div>
     <div class="between branchBar">${segments(r.lines.map(l=>l.bet+' BB'),branch,'branch')}${btn('Экспорт CSV','solverCsv','download','flat')}</div>
-    <p>${side?'Частота колла против':'Частота выбора'} ставки ${line.bet} BB. Яркость ячейки показывает частоту от 0 до 100%. Выберите группу, чтобы увидеть её комбинации.</p>
+    <p>Частота действия «${actionTitles[side]}» в ветке ставки ${line.bet} BB. Яркость ячейки показывает частоту от 0 до 100%. Выберите группу, чтобы увидеть её комбинации.</p>
     <div class="solverDetail"><div><div id="heat" class="matrix"></div><div class="between heatKey"><span>0%</span><i></i><span>100%</span></div></div>
     <div><div class="between"><input name="search" placeholder="Найти руку, например AKs" aria-label="Поиск руки">${btn('Все','rank:all','','flat')}</div>
-    <div id="rows"></div><p>Δ EV показывает преимущество ${side?'колла перед фолдом':'выбранной ставки перед чеком'}. Частоты учитывают блокеры.</p></div></div>`;
+    <div id="rows"></div><p>Δ EV показывает преимущество ${actionNotes[side]}. Частоты учитывают блокеры.</p></div></div>`;
   $('input[name=search]').value=query;
   const groups=new Map();
-  for(const x of line[side?'oop':'ip'].rows){
+  for(const x of line[routeKeys[side]].rows){
     const key=P.label(...x.hand);
     const cell=groups.get(key)||{count:0,sum:0};
     cell.count+=x.weight;cell.sum+=x.weight*x.freq;
@@ -191,18 +191,18 @@ function strategy(){
   freqRows();
 }
 function freqRows(){
-  const rows=solved.lines[branch][side?'oop':'ip'].rows.filter(x=>{
+  const rows=solved.lines[branch][routeKeys[side]].rows.filter(x=>{
     const label=P.label(...x.hand);
     return rankFilter?label===rankFilter:label.toLowerCase().includes(query.toLowerCase());
   });
   document.querySelectorAll('#heat button').forEach(el=>el.classList.toggle('focus',el.textContent===rankFilter));
-  const check=side||solved.lines.length===1;
-  $('#rows').innerHTML=rows.length?`<table><thead><tr><th>Рука</th><th>${side?'Колл':'Ставка'}</th><th>${side?'Фолд':check?'Чек':'Остальные'}</th><th>Δ EV${unit(river)}</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${handText(x.hand)}</td><td class="good">${pct(x.freq)}</td><td>${pct(1-x.freq)}</td><td>${signed(x.delta,3)}</td></tr>`).join('')}</tbody></table>`:'<p>Нет подходящих комбинаций</p>';
+  const alt=side===3?'Фолд':side===0&&solved.lines.length===1?'Чек':side===1&&!river.allowRaise?'Фолд':'Остальные';
+  $('#rows').innerHTML=rows.length?`<table><thead><tr><th>Рука</th><th>${actionTitles[side]}</th><th>${alt}</th><th>Δ EV${unit(river)}</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${handText(x.hand)}</td><td class="good">${pct(x.freq)}</td><td>${pct(1-x.freq)}</td><td>${signed(x.delta,3)}</td></tr>`).join('')}</tbody></table>`:'<p>Нет подходящих комбинаций</p>';
 }
 function solverCsv(){
-  const lines=['mode,board,pot,bet,side,hand,action,frequency,deltaEV'];
-  for(const l of solved.lines)for(const who of ['ip','oop'])for(const row of l[who].rows){
-    lines.push([river.mtt?'ICM':'cash',river.board.map(P.code).join(''),river.pot,l.bet,who,row.hand.map(P.code).join(''),who==='ip'?'bet':'call',row.freq,row.delta].join(','));
+  const lines=['mode,board,pot,bet,side,hand,action,frequency,deltaEV,raiseTo,locked'];
+  for(const l of solved.lines)for(const who of routeKeys.filter(k=>l[k]))for(const row of l[who].rows){
+    lines.push([river.mtt?'ICM':'cash',river.board.map(P.code).join(''),river.pot,l.bet,['ip','stay'].includes(who)?'ip':'oop',row.hand.map(P.code).join(''),{ip:'bet',oop:'call',raise:'raise',stay:'callRaise'}[who],row.freq,row.delta,river.allowRaise?river.raiseTo:'',Number(!!river.lock&&['oop','raise'].includes(who)&&river.lockKeys.includes(P.label(...row.hand)))].join(','));
   }
   downloadCsv('RiverLab-solver.csv',lines.join('\n'));
 }
@@ -296,6 +296,7 @@ function downloadCsv(filename,data){
   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
 function applyChanges(){
+  if(page==='field')resetField();
   if(page==='turn'||page==='push')invalidateLab();
   if(page==='solver')stop();
   render();
@@ -305,11 +306,12 @@ function openGame(g){
 }
 function handle(action){
   const [key,v]=action.split(':'),n=Number(v),g=active();
+  if(studioAction(key,v))return;
   if(['compute','cancelLab','route','streetView','turnSide','runout','inspect','keepPush'].includes(key)){labAction(key,v);return;}
   if((key.endsWith('Range')&&key!=='applyRange')||key==='rangeAnswer'){rangeAction(key,v);return;}
   if(key.startsWith('book')||key==='pendingPage'){bookAction(key,v);return;}
   switch(key){
-    case 'toStats':opponent='';depthFilter=0;gameType=bookType;demo=false;positionFilter='Все';onlySpots=false;listPage=0;location.hash='stats';break;
+    case 'toStats':clearReport();opponent='';depthFilter=0;gameType=bookType;demo=false;positionFilter='Все';onlySpots=false;listPage=0;location.hash='stats';break;
     case 'movie':handMovie(v);break;
     case 'step':frame=Math.max(0,Math.min(replayHand.events.length-1,frame+n));showFrame();break;
     case 'gameType':case 'demo':case 'period':case 'position':case 'onlySpots':changeStats(key,v);break;
@@ -358,7 +360,7 @@ function handle(action){
       applyChanges();break;
     }
     case 'clear':review=null;game.board=[];render();break;
-    case 'hero':case 'exact':case 'board':pick(key,n);break;
+    case 'hand0':case 'hand1':case 'hand2':case 'hand3':case 'hand4':case 'hand5':case 'hero':case 'exact':case 'board':pick(key,n);break;
     case 'slot':
       if(n===draft.index&&n<draft.cards.length)draft.cards.splice(n,1);
       draft.index=Math.min(n,draft.cards.length);showDeck();break;
@@ -371,7 +373,7 @@ function handle(action){
     case 'range':rangeEditor(v);break;
     case 'preset':draft.keys=new Set(P.presets[n]?.keys||[]);refreshRange();break;
     case 'toggle':if(!draft.keys.delete(v))draft.keys.add(v);refreshRange();break;
-    case 'applyRange':g[draft.key]=Array.from(draft.keys);if(draft.key==='keys')g.exact=null;modal.close();applyChanges();break;
+    case 'applyRange':g[draft.key]=Array.from(draft.keys);if(draft.key==='keys')g.exact=null;if(page==='field')delete g['hand'+draft.key.slice(5)];modal.close();applyChanges();break;
     case 'next':review=null;game.board.push(n);render();break;
     case 'graph':graph=n;chart();break;
     case 'side':side=n;rankFilter='';query='';strategy();break;
@@ -419,6 +421,13 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('input',e=>{
   const {name,value}=e.target,g=active();
+  if(studioInput(name,value))return;
+  if(name==='allowRaise'||name==='lock'){
+    g[name]=e.target.checked;
+    g.lockKeys??=P.matrix.slice();g.lockCall??=45;g.lockRaise??=10;
+    g.raiseTo??=Math.max(g.bet,...(g.extraBets||[]))*2.5;
+    applyChanges();return;
+  }
   if(name==='depthFilter'){depthFilter=+value;changeStats('depth');return;}
   if(name==='auditRange'){auditRange=+value;cancelAudit();$('#auditReport').innerHTML='';return;}
   if(name==='currency'||name==='bookRoom'){
@@ -430,7 +439,7 @@ document.addEventListener('input',e=>{
   if(name==='search'){rankFilter='';query=value;freqRows();return;}
   if(name==='threshold'){threshold=+value;historyStats();return;}
   if(name==='players'){resizeField(g,+value);review=null;applyChanges();return;}
-  if(['bet','pot','iterations','rake','cap','riverBet','samples'].includes(name))g[name]=+value;
+  if(['bet','pot','iterations','rake','cap','riverBet','samples','raiseTo','lockCall','lockRaise'].includes(name))g[name]=+value;
   else if(/^b[01]$/.test(name))g.extraBets[+name[1]]=+value;
   else if(/^[sp][0-9]$/.test(name))g[name[0]==='s'?'stacks':'prizes'][+name[1]]=+value;
   else return;

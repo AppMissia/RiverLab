@@ -1,0 +1,87 @@
+.studioTabs{margin:-4px 0 20px;width:max-content;max-width:100%;flex-wrap:wrap}
+.studioTabs a{padding:8px 18px}
+.studioLayout,.pressureLayout{display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);gap:20px}
+.studioLayout p,.pressureLayout p,.treeOptions p,#fieldDetails p{font-size:13px}
+.studioLayout .cards{--size:min(5.4vw,74px)}
+.fieldPlayers{margin:20px 0 12px}
+.fieldSeat{display:grid;grid-template-columns:1fr 1.15fr 1.85fr;align-items:center;border-top:1px solid var(--line);gap:12px;padding:12px 0}
+.fieldSeat>b,.seatShare span{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600}
+.fieldSeat>b:before,.seatShare span:before{content:"";width:9px;height:9px;border-radius:100%;background:var(--seat)}
+.fieldSeat>.cards{--size:39px;gap:6px}
+.fieldSeat>button{font-size:13px;padding:9px 6px}
+.fieldSeat>button.flat{color:var(--green)}
+.fieldRun,.branchColors,.treeOptions .between,#fieldDetails .between{flex-wrap:wrap}
+.shareChart{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:30px;padding:20px 0}
+.shareChart>div:first-child{position:relative;text-align:center}
+.shareChart svg{display:block;max-width:225px;margin:auto;width:100%}
+.shareChart strong{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;font-size:clamp(22px,2.2vw,32px)}
+.shareChart small{background:none;padding:0;font-size:13px;color:var(--muted)}
+.seatShare{padding:10px 0;gap:5px}
+.seatShare+.seatShare{border-top:1px solid var(--line)}
+.seatShare b{color:var(--seat)}
+#fieldReport table{margin-top:14px}
+.nextGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:5px;max-height:190px;overflow:auto}
+.nextGrid button{padding:7px 4px;font-size:12px;justify-content:space-around;gap:2px}
+.nextGrid .mini{font-size:13px;margin-right:0}
+#fieldDetails .dist{grid-template-columns:1fr}
+.fieldMap button{font-size:12px}
+.pressureLayout{grid-template-columns:minmax(0,.77fr) minmax(0,1.23fr)}
+.prizeInputs{display:grid;grid-template-columns:22px repeat(3,1fr);align-items:center;gap:9px}
+.prizeInputs b{font-size:12px;color:var(--muted);font-weight:600}
+.prizeInputs input{background:#101318;border:1px solid var(--line);border-radius:7px;padding:10px}
+.riskTable td,.riskTable th{padding:4px;text-align:center}
+.riskTable button{padding:11px 8px;color:white;min-width:58px;width:100%;font-size:13px}
+.riskTable button.chosenPair,.riskTable button:hover{outline:2px solid var(--green)}
+.duelHead{padding:20px 0 0;margin-top:20px;border-top:1px solid var(--line)}
+.duelBars>div{display:grid;grid-template-columns:100px 1fr 96px;align-items:center;margin:10px 0;font-size:13px}
+.duelBars b{text-align:right}
+.fan{width:100%;height:230px;margin:10px auto}
+.varianceTabs,.treeOptions{margin-top:18px}
+.treeOptions{border-top:1px solid var(--line);padding-top:12px}
+.treeOptions>label{display:flex;align-items:center;gap:8px;padding:6px 0;cursor:pointer}
+.treeOptions input[type=checkbox]{accent-color:var(--green);height:16px;width:16px}
+.treeOptions .money{border:0;margin:10px 0;padding:0}
+.treeOptions .between{margin:9px 0;color:var(--muted)}
+#frequencies .between{flex-wrap:wrap}
+@media(max-width:955px){
+  .pressureLayout,.studioLayout{grid-template-columns:minmax(0,1fr)}
+  .studioLayout .cards:not(.fieldSeat .cards){--size:min(14vw,72px)}
+  .fieldSeat{grid-template-columns:1fr 1.1fr 1.7fr}
+  .shareChart strong{font-size:26px}
+}
+@media(max-width:620px){
+  .studioTabs{width:100%;display:grid;grid-template-columns:1fr 1fr}
+  .studioTabs a{font-size:12px;padding:7px 3px}
+  .fieldSeat{grid-template-columns:1fr auto 1.5fr;gap:7px}
+  .fieldSeat>.cards{--size:33px}
+  .fieldSeat>button{font-size:12px}
+  .fieldSeat>button>svg{display:none}
+  .shareChart{gap:12px}
+  .seatShare span,.seatShare b,.fieldSeat>b{font-size:12px;gap:5px}
+  .shareChart small{font-size:10px}
+  .shareChart strong{font-size:20px}
+  .prizeInputs{gap:6px;grid-template-columns:16px repeat(3,1fr)}
+  .prizeInputs input{padding:8px 5px}
+  .pressureLayout .postStats{grid-template-columns:1fr 1fr}
+  #frequencies .segments{flex-wrap:wrap}
+  .riskTable td,.riskTable th{padding:3px}
+  .riskTable button{font-size:12px;padding:10px 4px;min-width:49px}
+  .fieldMap button{font-size:clamp(9px,2.5vw,12px)}
+}
+@media(max-width:370px){
+ .seatShare{flex-wrap:wrap;font-size:12px}
+ .shareChart{display:flex;flex-direction:column;gap:5px}
+ .shareChart>div{width:100%}
+ .fieldRun button{font-size:12px;padding:7px}
+ .fieldRun label{font-size:12px}
+ .fieldSeat>b:before{display:none}
+}
+
+.reportControls{margin-top:18px;gap:10px;flex-wrap:wrap}
+.reportControls select{margin:0;max-width:100%}
+#insights summary{font-weight:600;font-size:16px}
+#insights .solverDetail{grid-template-columns:1fr 1fr}
+#insights .resultKey{margin-top:10px}
+#insights .fan{display:block}
+#insights .fieldMap button:disabled{opacity:.45}
+@media(max-width:875px){#insights .solverDetail{grid-template-columns:minmax(0,1fr);gap:0}}

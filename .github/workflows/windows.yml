@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['RiverLab-Windows-x64.zip', '.github/workflows/windows.yml', 'desktop/**', 'test/windows.ps1', 'src/**', 'build.js']
+    paths: ['RiverLab-Setup-x64.exe', 'test/installer.ps1', 'RiverLab-Windows-x64.zip', '.github/workflows/windows.yml', 'desktop/**', 'test/windows.ps1', 'src/**', 'build.js']
 permissions:
   contents: read
 jobs:
@@ -35,3 +35,13 @@ jobs:
           Get-FileHash RiverLab-Windows-x64.zip
           Expand-Archive RiverLab-Windows-x64.zip -DestinationPath package
           ./test/windows.ps1 -AppFolder "$PWD/package"
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Verify installer, shortcuts, upgrade and uninstall
+        run: ./test/installer.ps1
+        shell: pwsh
