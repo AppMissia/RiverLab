@@ -6,3 +6,5 @@ let html=read('src/index.html').replace('/*STYLE*/',()=>style+read('src/style.cs
 html=html.replace('</head>',()=>`<!--\n${read('assets/NOTICE')}\n${read('assets/LICENSE')}\n-->\n</head>`);
 fs.mkdirSync('public',{recursive:true});
 fs.writeFileSync('public/index.html',html);
+// Also expose the standalone download at the repository root.
+fs.writeFileSync('RiverLab.html',html);

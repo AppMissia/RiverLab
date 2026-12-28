@@ -2,7 +2,7 @@
 
 **Анализ раздач, солвер ривера и статистика для безлимитного техасского холдема.** Русский интерфейс, кэш и турниры. Приложение работает в браузере и не требует регистрации. Предназначено для самостоятельного разбора после игры.
 
-[**Скачать программу**](https://github.com/AppMissia/RiverLab/releases/latest/download/RiverLab.html) · [Все выпуски](https://github.com/AppMissia/RiverLab/releases) · [Исходники](src) · [Тестовая история](test/example.txt)
+[**Скачать программу**](https://github.com/AppMissia/RiverLab/raw/refs/heads/main/RiverLab.html) · [Все выпуски](https://github.com/AppMissia/RiverLab/releases) · [Исходники](src) · [Тестовая история](test/example.txt)
 
 Сохраните файл `RiverLab.html` и откройте его в современном браузере с включённым JavaScript. Если вы скачали архив исходников, откройте [public/index.html](public/index.html). На странице файла в GitHub для скачивания используйте **Download raw file**.
 
@@ -77,4 +77,4 @@ python3 -m http.server 3000 --directory public
 
 Откройте http://localhost:3000/. Для интеграционной проверки в другом терминале выполните `python3 test/browser.py` с Python, Playwright и Chromium. Переменные CHROMIUM и RIVERLAB_URL задают браузер и адрес приложения.
 
-Ядро находится в `src/math.js` и `src/solver.js`. Импорт и история — в `src/records.js` и `src/scenarios.js`. Учёт денег — в `src/ledger.js` и `src/rooms.js`. В `assets` находятся подмножества Open Sans и условия Apache 2.0. Готовый файл `public/index.html` пересобирайте перед фиксацией изменений.
+Ядро находится в `src/math.js` и `src/solver.js`. Импорт и история — в `src/records.js` и `src/scenarios.js`. Учёт денег — в `src/ledger.js` и `src/rooms.js`. В `assets` находятся подмножества Open Sans и условия Apache 2.0. Одинаковые сборки `RiverLab.html` и `public/index.html` пересобирайте перед фиксацией изменений.
