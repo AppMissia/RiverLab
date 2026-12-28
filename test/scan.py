@@ -98,4 +98,33 @@ with sync_playwright() as pw:
     assert p.locator('[name=bet]').input_value()=='2'
     assert not errors,errors
     print('Automatic card detection, selection, template, amount conversion, corrections, cancel and tournament handoff passed')
+    # Exercise the matcher on all 52 cards separately from the end-to-end review dialog.
+    glyphs=browser.new_page()
+    root=Path(__file__).resolve().parents[1]
+    glyphs.add_script_tag(content='\n'.join((root/'src'/(name+'.js')).read_text()
+        for name in ['math','recognize','reader'])+'\nconst P=Poker;')
+    for size in [24,38]:
+        failed,amounts=glyphs.evaluate("""async size=>{
+         const c=document.createElement('canvas'),ctx=c.getContext('2d');c.width=1300;c.height=870;
+         ctx.fillStyle='green';ctx.fillRect(0,0,1300,870);
+         for(let i=0;i<52;i++){
+         let x=i%13*100,y=Math.floor(i/13)*140;
+         ctx.fillStyle='white';ctx.fillRect(x,y,90,132);
+         ctx.fillStyle=['black','red','blue','#063'][i%4];ctx.textAlign='center';
+         ctx.font='bold '+size+'px Arial';ctx.fillText(P.ranks[i>>2].replace('T','10'),x+45,y+50);
+         ctx.font=(size===38?34:23)+'px Arial';ctx.fillText('♠♥♦♣'[i%4],x+45,y+102);
+         }
+         ctx.fillStyle='white';ctx.textAlign='left';ctx.font='bold 24px Arial';
+         const values=['12.5','6','10','88','6,25','132','5.45','20','100','12345','39','7'];
+         values.forEach((s,i)=>ctx.fillText(s,i*100+5,620));
+         const image=new Image();image.src=c.toDataURL();await image.decode();
+         const r=makeReader(image),fail=[];
+         for(let i=0;i<52;i++){
+         const v=r.read([(i%13*100+3)/1300,(Math.floor(i/13)*140+3)/870,84/1300,126/870]);if(v!==i)fail.push([i,v]);
+         }
+         return [fail,values.map((s,i)=>[s,r.read([i*100/1300,590/870,100/1300,40/870],true)])]
+        }""",size)
+        assert not failed,failed
+        assert all(source.replace(',', '.')==result for source,result in amounts),amounts
+    glyphs.close()
     browser.close()
