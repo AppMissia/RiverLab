@@ -1,6 +1,7 @@
 """Run with Playwright and Chromium against the static site."""
 import os
 from playwright.sync_api import sync_playwright
+from open_app import open_app
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM", "/usr/bin/chromium"))
@@ -8,7 +9,7 @@ with sync_playwright() as pw:
     page.set_default_timeout(6000)
     errors = []
     page.on("pageerror", lambda err: errors.append(str(err)))
-    page.goto(os.getenv("RIVERLAB_URL", "http://127.0.0.1:3000/"))
+    open_app(page)
 
     def click(action):
         page.locator(f'[data-act="{action}"]').click()

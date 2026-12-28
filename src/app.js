@@ -6,15 +6,17 @@ let game=defaults(), river={...structuredClone(base),board:P.parse('Qh9s4h2c8d')
 let page, result, choice, graph=0, draft, job, solved, side=0, query='',historyMode=0,threshold=0;
 let quiz, quizMode=0,answer,score=[0,0],saved=[];
 try {saved=JSON.parse(localStorage.getItem('riverlab-v1')||'[]');}catch{}
-const active=()=>page==='solver'?river:game;
+const active=()=>page==='turn'?turnGame:page==='push'?pushGame:page==='solver'?river:game;
 const modeBar=g=>segments(['Кэш','Турнир'],+g.mtt,'mode');
 const saveButton=()=>btn('Сохранить','save','save','primary');
 function render(){
-  page=Object.hasOwn(modes,location.hash.slice(1))?location.hash.slice(1):'analysis';
+  const routeName=location.hash.slice(1);
+  page=Object.hasOwn(modes,routeName)||['turn','push','library'].includes(routeName)?routeName:'analysis';
+  const tab=['turn','push'].includes(page)?'solver':page==='library'?'trainer':page;
   if(page!=='analysis')review=null;
   if(page!=='trainer')drill=null;
-  $('nav').innerHTML=Object.entries(modes).map(([k,v])=>`<a href="#${k}" class="${k===page?'current':''}">${icon(k)}${v}</a>`).join('');
-  ({analysis,trainer,solver,stats,bank,history:historyView})[page]();
+  $('nav').innerHTML=Object.entries(modes).map(([k,v])=>`<a href="#${k}" class="${k===tab?'current':''}">${icon(k)}${v}</a>`).join('');
+  ({analysis,trainer,solver,stats,bank,turn:lab,push:lab,library,history:historyView})[page]();
 }
 function analysis(){
   const g=game;
@@ -96,14 +98,14 @@ function chart(){
     }).join('')}</div>`).join('')}</div>`;
 }
 function pick(key,index){
-  const g=active(),max=key==='board'?5:2,source=g[key]||[];
+  const g=active(),max=key==='board'?(page==='turn'?4:5):2,source=g[key]||[];
   const dead=['hero','board','exact'].filter(k=>k!==key).flatMap(k=>g[k]||[]);
   draft={key,cards:[...source],index:Math.min(index,source.length),dead,max};
   showDeck();
 }
 function showDeck(){
   const {cards,key,dead,max,index}=draft;
-  const valid=key==='board'?(page==='solver'?cards.length===5:[0,3,4,5].includes(cards.length)):cards.length===2;
+  const valid=key==='board'?(page==='solver'||page==='turn'?cards.length===max:[0,3,4,5].includes(cards.length)):cards.length===2;
   showDialog(({hero:'Ваша рука',board:'Карты борда',exact:'Карты соперника'})[key],`
     <div class="selector">${cardRow(cards,max,'slot')}</div>
     <div class="deck">${[0,1,2,3].map(s=>[...P.ranks].reverse().map((_,i)=>{
@@ -114,28 +116,28 @@ function showDeck(){
   modal.querySelectorAll('.card')[index]?.classList.add('focus');
   modal.querySelector('[data-act="applyCards"]').disabled=!valid;
 }
-function rangeEditor(key){
+function rangeEditor(key,item){
   const g=active();
-  draft={key,keys:new Set(g[key]),dead:g.board.concat(g.hero||[])};
-  showDialog('Диапазон '+({keys:'соперника',ip:'в позиции',oop:'без позиции'})[key],`
+  draft={key,keys:new Set(key==='library'?item?.keys||[]:g[key]),edit:item?.id,dead:key==='library'?[]:g.board.concat(g.hero||[])};
+  showDialog('Диапазон '+({library:'по позиции',keys:'соперника',ip:'в позиции',oop:'без позиции'})[key],`
     <p>Выберите группы рук. Выше диагонали — одномастные (s), ниже — разномастные (o). На диагонали пары.</p>
-    <div class="row presets">${P.presets.map((p,i)=>btn(p.name,'preset:'+i)).join('')}${btn('Очистить','preset:4')}</div>
+    ${rangeControls()}<div class="row presets">${P.presets.map((p,i)=>btn(p.name,'preset:'+i)).join('')}${btn('Очистить','preset:4')}</div>
     <div class="matrix">${P.matrix.map(k=>btn(k,'toggle:'+k)).join('')}</div>
-    <div class="between actions"><span id="combos"></span>${btn('Применить','applyRange','check','primary')}</div>`,'wide');
-  refreshRange();
+    <div class="between actions"><span id="combos"></span>${key==='library'?btn('Закрыть','close'):btn('Применить','applyRange','check','primary')}</div>`,'wide');
+  loadOptions();refreshRange();
 }
 function refreshRange(){
   const {keys,dead}=draft;
   const count=P.combos(keys,dead).length,n=52-dead.length;
   $('#combos').textContent=num(count,0)+' из '+num(n*(n-1)/2,0)+' · '+pct(count*2/n/(n-1));
   modal.querySelectorAll('.matrix button').forEach(el=>el.classList.toggle('on',keys.has(el.textContent)));
-  modal.querySelector('[data-act="applyRange"]').disabled=!count;
+  const apply=modal.querySelector('[data-act="applyRange"]');if(apply)apply.disabled=!count;
 }
 function solver(){
   const g=river;
-  main.innerHTML=top('Солвер ривера',btn('Как работает','help:solver','help'))+`<div class="layout solver"><section>
+  main.innerHTML=top('Солвер ривера',labTabs())+`<div class="layout solver"><section>
     <div class="between">${heading('Сценарий','cards')}${modeBar(g)}</div>
-    <p>Соперник сыграл чек. Вы можете сделать чек или поставить. В ответ возможны колл и фолд.</p>
+    <p>${info('solver','Как работает солвер')} Соперник сыграл чек. Вы можете сделать чек или поставить. В ответ возможны колл и фолд.</p>
     <div class="between board"><h3>Борд</h3>${btn('Случайный','random','shuffle','flat')}</div>
     ${cardRow(g.board,5,'board')}
     <div class="money">${['ip','oop'].map((k,i)=>`<div><h3>${i?'Соперник · OOP':'Вы · IP'}</h3>${btn(rangeName(g[k]),'range:'+k,'grid','full')}</div>`).join('')}</div>
@@ -241,7 +243,7 @@ function trainer(){
   if(!quiz)newQuiz();
   const {g,r,d}=quiz;
   const done=answer!=null;
-  main.innerHTML=top('Тренажёр',segments(['Кэш','Турнир'],quizMode,'quizMode'))+`<div class="layout"><section>
+  main.innerHTML=top('Тренажёр',trainingTabs())+`<div class="layout"><section>${segments(['Кэш','Турнир'],quizMode,'quizMode')}<div style="height:16px"></div>
     <div class="between">${heading('Колл или фолд?','trainer')}<small>${street(g.board.length)}</small></div>
     <p>После колла больше нет ставок. ${g.mtt?'Цель — максимальная ожидаемая выплата.':'Цель — максимальное EV в BB.'}</p>
     <h3>Ваша рука</h3>${cardRow(g.hero,2)}
@@ -292,6 +294,7 @@ function downloadCsv(filename,data){
   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
 function applyChanges(){
+  if(page==='turn'||page==='push')invalidateLab();
   if(page==='solver')stop();
   render();
 }
@@ -300,16 +303,27 @@ function openGame(g){
 }
 function handle(action){
   const [key,v]=action.split(':'),n=Number(v),g=active();
+  if(['compute','cancelLab','route','streetView','turnSide','runout','inspect','keepPush'].includes(key)){labAction(key,v);return;}
+  if((key.endsWith('Range')&&key!=='applyRange')||key==='rangeAnswer'){rangeAction(key,v);return;}
   if(key.startsWith('book')||key==='pendingPage'){bookAction(key,v);return;}
   switch(key){
-    case 'toStats':gameType=bookType;demo=false;positionFilter='Все';onlySpots=false;listPage=0;location.hash='stats';break;
+    case 'toStats':opponent='';depthFilter=0;gameType=bookType;demo=false;positionFilter='Все';onlySpots=false;listPage=0;location.hash='stats';break;
     case 'movie':handMovie(v);break;
     case 'step':frame=Math.max(0,Math.min(replayHand.events.length-1,frame+n));showFrame();break;
     case 'gameType':case 'demo':case 'period':case 'position':case 'onlySpots':changeStats(key,v);break;
     case 'startDrills':startDrills();if(page==='trainer')trainer();break;
     case 'endDrill':drill=null;location.hash='stats';break;
     case 'respond':respond(!!n);break;
-    case 'advance':drill.index++;drill.result=null;drillView();scrollTo(0,0);break;
+    case 'advance':drill.index++;drill.started=false;drill.result=null;drillView();scrollTo(0,0);break;
+    case 'profileHelp':profileHelp();break;
+    case 'opponent':case 'resetFilters':changeStats(key,v);break;
+    case 'profilePage':profilePage=n;stats();$('#profiles').scrollIntoView();break;
+    case 'auditStart':runAudit();break;
+    case 'auditStop':cancelAudit();$('#auditReport').innerHTML='';break;
+    case 'auditOpen':replay(v,[...P.presets,...ranges][auditRange].keys);break;
+    case 'drillMissed':startDrills(auditRows.filter(x=>x.loss>1e-8).map(x=>x.h),auditRange);break;
+    case 'againDrill':startDrills(drill.hands,drill.range);trainer();break;
+    case 'retryDrill':startDrills(drill.wrong,drill.range);trainer();break;
     case 'statHelp':statHelp();break;
     case 'replay':replay(v);break;
     case 'backStats':location.hash='stats';break;
@@ -335,7 +349,8 @@ function handle(action){
     case 'random':{
       review=null;
       const a=deal(7);
-      if(page==='solver')river.board=a.slice(2);
+      if(page==='turn')turnGame.board=a.slice(2,6);
+      else if(page==='solver')river.board=a.slice(2);
       else {game.hero=a.slice(0,2);game.board=a.slice(2,2+game.board.length);game.exact=null;}
       applyChanges();break;
     }
@@ -401,6 +416,8 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('input',e=>{
   const {name,value}=e.target,g=active();
+  if(name==='depthFilter'){depthFilter=+value;changeStats('depth');return;}
+  if(name==='auditRange'){auditRange=+value;cancelAudit();$('#auditReport').innerHTML='';return;}
   if(name==='currency'||name==='bookRoom'){
     if(name==='currency')currency=value;else bookRoom=value;
     bookPage=0;bank();return;
@@ -410,12 +427,12 @@ document.addEventListener('input',e=>{
   if(name==='search'){rankFilter='';query=value;freqRows();return;}
   if(name==='threshold'){threshold=+value;historyStats();return;}
   if(name==='players'){resizeField(g,+value);review=null;applyChanges();return;}
-  if(['bet','pot','iterations','rake','cap'].includes(name))g[name]=+value;
+  if(['bet','pot','iterations','rake','cap','riverBet','samples'].includes(name))g[name]=+value;
   else if(/^b[01]$/.test(name))g.extraBets[+name[1]]=+value;
   else if(/^[sp][0-9]$/.test(name))g[name[0]==='s'?'stacks':'prizes'][+name[1]]=+value;
   else return;
   review=null;$('.replay')?.remove();
-  if(page==='solver'){stop();strategy();}else refresh();
+  if(page==='solver'){stop();strategy();}else if(page==='turn'||page==='push')invalidateLab();else refresh();
 });
 function hint(e){
   const el=e.target.closest('.stick');
@@ -426,7 +443,7 @@ function hint(e){
 }
 document.addEventListener('mouseover',hint);
 document.addEventListener('focusin',hint);
-window.addEventListener('hashchange',()=>{modal.close();render();scrollTo(0,0);});
+window.addEventListener('hashchange',()=>{modal.close();cancelCalculation();cancelAudit();render();scrollTo(0,0);});
 render();
 
 // Fixed cases let a learner change one assumption at a time.

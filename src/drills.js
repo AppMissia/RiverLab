@@ -3,10 +3,9 @@ let drill=null;
 function availableDrills(){
   return selectedHands().filter(h=>h.spot&&(positionFilter==='Все'||h.pos===positionFilter));
 }
-function startDrills(){
-  const hands=availableDrills();
+function startDrills(hands=availableDrills(),range=2){
   if(!hands.length){notify('В выборке нет подходящих решений.');return;}
-  drill={hands,index:0,range:2,demo,correct:0,loss:0,oldLoss:0};
+  drill={hands,index:0,range,demo,correct:0,loss:0,oldLoss:0,wrong:[]};
   location.hash='trainer';
 }
 function drillView(){
@@ -17,18 +16,19 @@ function drillView(){
       <div class="metrics"><div>Упущенное EV в игре<strong>${num(s.oldLoss,2)} BB</strong></div>
       <div>Упущенное EV в тренировке<strong>${num(s.loss,2)} BB</strong></div></div>
       <p>Потери считаются относительно лучшего из двух действий при выбранных диапазонах. Это оценка в фишках без учёта будущих ставок, рейка и выплат ICM.</p>
-      ${btn('Пройти ещё раз','startDrills','undo','primary')}</section>`;
+      ${s.wrong.length?btn('Повторить ошибки · '+s.wrong.length,'retryDrill','trainer','primary'):''} ${btn('Пройти ещё раз','againDrill','undo')}</section>`;
     return;
   }
   const {board,pot,bet}=h.spot;
+  if(h.retryRange!=null&&!s.started){s.range=h.retryRange;s.started=true;}
   const done=!!s.result;
   main.innerHTML=top('Тренировка по раздачам',finish)+`<div class="layout"><section>
     <div class="between">${heading('Рука '+(s.index+1)+' из '+s.hands.length,'cards')}<small>${s.demo?'Пример':h.mtt?'Турнир':'Кэш'} · ${h.pos} · ${street(board.length)}</small></div>
     <h3>Ваша рука</h3>${cardRow(h.hero,2)}
     <h3>Борд</h3>${cardRow(board,5)}
     <p>Банк до ставки <b>${num(pot,2)} BB</b> · Ставка <b>${num(bet,2)} BB</b></p>
-    <label>Предполагаемый диапазон <select name="drillRange" ${done?'disabled':''}>${P.presets.map((p,i)=>`<option value="${i}" ${s.range===i?'selected':''}>${p.name}</option>`).join('')}</select></label>
-    <p>${s.range===3?'Все доступные комбинации':P.presets[s.range].keys.join(' ')}</p>
+    <label>Предполагаемый диапазон <select name="drillRange" ${done?'disabled':''}>${[...P.presets,...ranges].map((p,i)=>`<option value="${i}" ${s.range===i?'selected':''}>${rangeLabel(p)}</option>`).join('')}</select></label>
+    <p>${s.range===3?'Все доступные комбинации':[...P.presets,...ranges][s.range].keys.join(' ')}</p>
     ${done?btn(s.index+1===s.hands.length?'Посмотреть итоги':'Следующая рука','advance','next','primary'):
       `<div class="row">${btn('Фолд','respond:0','','full')}${btn('Колл','respond:1','','full primary')}</div>`}
     </section><section>
@@ -40,13 +40,13 @@ function drillView(){
 function respond(call){
   if(!drill||drill.result)return;
   const h=drill.hands[drill.index];
-  const g={...defaults(),hero:h.hero,board:h.spot.board,pot:h.spot.pot,bet:h.spot.bet,keys:P.presets[drill.range].keys};
+  const g={...defaults(),hero:h.hero,board:h.spot.board,pot:h.spot.pot,bet:h.spot.bet,keys:[...P.presets,...ranges][drill.range].keys};
   try{
     const r=P.analyze(g),d=P.decision(g,r);
     const missed=called=>Math.max(0,d.ev)-(called?d.ev:0);
     const loss=missed(call),oldLoss=missed(h.spot.call);
     drill.loss+=loss;drill.oldLoss+=oldLoss;
-    if(loss<=1e-9)drill.correct++;
+    if(loss<=1e-9)drill.correct++;else drill.wrong.push({...h,retryRange:drill.range});
     drill.result={r,d,g,call,loss,oldLoss};
     drillView();
   }catch(e){notify(e.message);}

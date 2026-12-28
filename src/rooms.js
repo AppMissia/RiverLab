@@ -106,7 +106,7 @@ function showFrame(){
   const end=frame===h.events.length-1;
   $('#player').innerHTML=`<div class="between"><h3>${h.pos} · ${handText(h.hero)}</h3><span>${street(streetIndex)} · ${frame+1} / ${h.events.length}</span></div>
     ${cardRow(h.board.slice(0,streetIndex),5)}
-    <div class="steps">${h.events.slice(Math.max(0,frame-4),frame+1).map(([n,seat,move,val,pot])=>`<div class="between"><span>${move==='board'?street(n):`${seat?'Место '+seat:'Вы'} · ${labels[move]} ${val?num(val,2)+' BB':''}`}</span><b>${move==='collect'?'':num(pot,2)+' BB'}</b></div>`).join('')}</div>
+    <div class="steps">${h.events.slice(Math.max(0,frame-4),frame+1).map(([n,seat,move,val,pot])=>`<div class="between"><span>${move==='board'?street(n):`${seat?h.rivals?.[seat]?opponentName(h.rivals[seat]):'Место '+seat:'Вы'} · ${labels[move]} ${val?num(val,2)+' BB':''}`}</span><b>${move==='collect'?'':num(pot,2)+' BB'}</b></div>`).join('')}</div>
     <p>${end?'Ваш результат '+signed(h.net)+' BB':'Справа указан банк после действия, до вычета рейка.'}</p>`;
   $('input[name=frame]').value=frame;
   $('[data-act="step:-1"]').disabled=frame===0;

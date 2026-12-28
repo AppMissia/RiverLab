@@ -18,7 +18,7 @@ function recordsFactory(poker) {
     if(offset===3 && ids.length>=6) return 'UTG';
     return positionNames[10-ids.length+offset];
   }
-  function parseHand(block) {
+  function parseHand(block,identify) {
     const lines = block.split('\n').map(x=>x.trim()).filter(Boolean);
     const head = lines[0];
     const id = head.match(/^PokerStars(?: Zoom)? Hand #(\d+):/i)?.[1];
@@ -46,7 +46,7 @@ function recordsFactory(poker) {
       const seat=who===name?0:players.get(who)?.seat;
       events.push([board.length,seat,move,+(value/bb).toFixed(5),+((pot-returned-awarded)/bb).toFixed(5)]);
     }
-    let pot=0, net=0, board=[], raised=false, vpip=false, pfr=false;
+    let pot=0, net=0, board=[], vpip=false, pfr=false;
     let actionCount=0, returned=0, paid=0, awarded=0, firstRaise=0, threeBet=null;
     let streetBets=0, high=0, spot=null, showdown=false;
     function pay(player,delta){
@@ -58,7 +58,7 @@ function recordsFactory(poker) {
     for(const line of lines.slice(1,summary)){
       const seat = line.match(/^Seat (\d+): (.+) \(([\d.,$€£]+) in chips(?:, [^)]*)?\)(.*)$/);
       if(seat){
-        if(!seat[4].includes('sitting out'))players.set(seat[2],{seat:+seat[1],left:amount(seat[3]),put:0,live:true});
+        if(!seat[4].includes('sitting out'))players.set(seat[2],{seat:+seat[1],left:amount(seat[3]),start:amount(seat[3]),put:0,live:true,canThree:null});
         continue;
       }
       if(/^\*\*\* (FLOP|TURN|RIVER) \*\*\*/.test(line)){
@@ -105,13 +105,17 @@ function recordsFactory(poker) {
       }
       const move=command.split(' ')[0];
       if(!['bets','calls','raises','checks','folds'].includes(move))continue;
+      if(!board.length){
+        if(firstRaise===1 && !p.raised && p.canThree===null && p.put+p.left>high+1e-6 && [...players.values()].some(q=>q!==p&&q.live&&q.left+q.put>high+1e-6))
+          p.canThree=move==='raises';
+        p.raised ||= move==='raises';
+      }
       if(self){
         actionCount++;
         if(!board.length){
           vpip ||= ['raises','calls'].includes(move);
           pfr ||= move==='raises';
-          if(firstRaise===1 && !raised && threeBet===null && p.put+p.left>high+1e-6 && [...players.values()].some(q=>q!==p&&q.live&&q.left+q.put>high+1e-6))threeBet=move==='raises';
-          raised ||= move==='raises';
+          threeBet=p.canThree;
         }
         // Keep only the last heads-up decision facing a single postflop bet.
         if(board.length && streetBets===1 && high>0 && pot>high && !p.put && high<=p.left+1e-6 &&
@@ -138,27 +142,101 @@ function recordsFactory(poker) {
     if(Math.abs(paid-(pot-returned))>1e-5 || Math.abs(paid-awarded-amount(total[2]))>1e-5)fail('Не сходится сумма банка');
     if(!name || !players.has(name) || hero.length!==2 || new Set([...hero,...board]).size!==hero.length+board.length)fail('Нет корректных карт игрока');
     const pos=position([...players.values()].map(p=>p.seat),button,players.get(name).seat);
-    return {id,time,mtt,pos,hero,board,bb,currency,buyIn,tourId,events,realNet:+net.toFixed(5),net:Math.round(net/bb*1e6)/1e6,vpip,pfr,threeBet,
+    const rivals={},canThree={};
+    for(const [player,v] of players){
+      canThree[player===name?0:v.seat]=v.canThree;
+      if(identify&&player!==name)rivals[v.seat]=identify(player);
+    }
+    const depth=players.get(name).start/bb;
+    return {id,time,mtt,pos,hero,board,depth,rivals,canThree,bb,currency,buyIn,tourId,events,realNet:+net.toFixed(5),net:Math.round(net/bb*1e6)/1e6,vpip,pfr,threeBet,
       active:actionCount>0,showdown:showdown&&players.get(name).live,spot};
   }
-  function parseFile(text){
+  function parseFile(text,identify){
     const hands=[],errors={};
     const blocks=text.replace(/\r/g,'').replace(/\uFEFF/g,'').split(/(?=^PokerStars(?: Zoom)? Hand #)/im);
     for(const block of blocks){
       if(!/^PokerStars(?: Zoom)? Hand #/i.test(block))continue;
-      try{hands.push(parseHand(block));}
+      try{hands.push(parseHand(block,identify));}
       catch(e){errors[e.message]=(errors[e.message]||0)+1;}
     }
     if(!hands.length&&!Object.keys(errors).length)errors['Нет раздач PokerStars на английском языке']=1;
     return {hands,errors};
   }
+  async function profileFile(text,salt){
+    if(!globalThis.crypto?.subtle||!salt)return parseFile(text);
+    const cache=new Map(),encoder=new TextEncoder();
+    const result=parseFile(text,name=>{
+      if(!cache.has(name))cache.set(name,cache.size);
+      return cache.get(name);
+    });
+    const ids=await Promise.all([...cache.keys()].map(async name=>{
+      const bytes=await crypto.subtle.digest('SHA-256',encoder.encode(salt+'\n'+name));
+      return [...new Uint8Array(bytes).slice(0,8)].map(x=>x.toString(16).padStart(2,'0')).join('');
+    }));
+    for(const hand of result.hands)for(const seat of Object.keys(hand.rivals))hand.rivals[seat]=ids[hand.rivals[seat]];
+    return result;
+  }
+  // Per-seat observations share the same opportunity definition. A missing
+  // opportunity is represented by null, not by a negative response.
+  function observe(hand,seat){
+    let pre=false,vpip=false,pfr=false,aggressor=null,raised=0,three=null;
+    let cbet=null,foldCbet=null,opened=false,facing=false,folded=false,saw=false;
+    let aggression=0,actions=0;
+    for(const [street,id,move] of hand.events||[]){
+      if(move==='board'&&street===3)saw=!folded;
+      if(!['calls','raises','folds','checks','bets'].includes(move))continue;
+      const mine=id===seat;
+      if(mine&&move==='folds')folded=true;
+      if(street===0){
+        if(mine){
+          pre=true;
+          if(raised===1&&!pfr&&three===null)three=move==='raises';
+          vpip ||= move==='calls'||move==='raises';
+          pfr ||= move==='raises';
+        }
+        if(move==='raises'){aggressor=id;raised++;}
+        continue;
+      }
+      if(mine){actions++;if(move==='raises'||move==='bets')aggression++;}
+      if(street!==3)continue;
+      if(mine&&aggressor===seat&&!opened&&cbet===null)cbet=move==='bets';
+      if(mine&&facing&&aggressor!==seat&&foldCbet===null)foldCbet=move==='folds';
+      if(move==='bets'){opened=true;facing=id===aggressor;}
+      if(move==='raises')facing=false;
+    }
+    if(hand.canThree&&Object.hasOwn(hand.canThree,seat))three=hand.canThree[seat];
+    return {vpip:pre?vpip:null,pfr:pre?pfr:null,three,cbet,foldCbet,aggression,actions,
+      wtsd:seat===0&&saw?hand.showdown:null};
+  }
+  function profiles(hands){
+    const groups=new Map();
+    function add(id,x){
+      if(!groups.has(id))groups.set(id,{id,n:0});
+      const row=groups.get(id);
+      row.n++;
+      for(const key of ['vpip','pfr','three','cbet','foldCbet','wtsd','af']){
+        const stat=row[key]??={yes:0,n:0,value:null};
+        if(key==='af'){stat.yes+=x.aggression;stat.n+=x.actions;}
+        else if(x[key]!==null){stat.n++;stat.yes+=Number(x[key]);}
+        stat.value=stat.n?stat.yes/stat.n:null;
+      }
+    }
+    for(const h of hands)if(h.events){
+      add('me',observe(h,0));
+      for(const [seat,id] of Object.entries(h.rivals||{}))add(id,observe(h,+seat));
+    }
+    return [...groups.values()].sort((a,b)=>b.n-a.n);
+  }
+
   function merge(older,newer){
     const ids=new Map(older.map(x=>[x.id,x]));
     let updated=0;
     const fresh=newer.filter(x=>{
       const prev=ids.get(x.id);
       if(prev){
-        if(prev.events||!x.events||prev.hero.join()!==x.hero.join())return false;
+        const richer=(!prev.events&&x.events)||(prev.depth==null&&x.depth!=null)||
+          (!Object.keys(prev.rivals||{}).length&&Object.keys(x.rivals||{}).length);
+        if(!richer||prev.hero.join()!==x.hero.join())return false;
         updated++;
       }
       ids.set(x.id,x);return true;
@@ -182,6 +260,6 @@ function recordsFactory(poker) {
     return {n,net,per100:n?100*net/n:null,drawdown,curve,
       vpip:rate(active,'vpip'),pfr:rate(active,'pfr'),threeBet:rate(faced,'threeBet'),opportunities:faced.length};
   }
-  return {parseFile,merge,summary,positionNames};
+  return {parseFile,profileFile,profiles,merge,summary,positionNames};
 }
 if(typeof module!=='undefined')module.exports=recordsFactory;

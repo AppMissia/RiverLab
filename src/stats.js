@@ -13,10 +13,10 @@ const sampleHands=()=>{
     const j=i%10;
     const pos=['BTN','SB','BB','UTG','HJ','CO'][i%6];
     const net=[4.5,-.5,-1,0,0,-3,1.5,0,0,2,-9,-1,0,3.5,5,-1,2,0,-.5,0,0,0,1.5,-2,2.5,-3,6,0,0,1.5][i%30];
-    const hero=P.parse(['AhKh','9c3d','KdQd','8h3c','5s2s','JhJc','AsQc','5h2h','6c2h','9h9c'][j]);
+    const hero=P.parse(['AhKh','9c3d','KdQd','8h3c','5s2s','JhJc','AsQc','5h2h','6c2h','9d9c'][j]);
     const board=P.parse(['Qh9s4h2c8d','Ks7c2d','Jd9c6s4h','Js9h8s3s5d'][i%4]);
     const playedPost=[0,2,5,9].includes(j);
-    list.push({id:String(i+1),time:Date.UTC(2025,0,1,10,i),mtt:false,pos,hero,
+    list.push({id:String(i+1),time:Date.UTC(2025,0,1,10,i),depth:[12,20,46,100][i%4],mtt:false,pos,hero,
       board:playedPost?board:[],net,active:true,vpip:playedPost||j===6,pfr:j===0||j===6||j===9,threeBet:j===9?true:j%3===1?false:null,
       showdown:playedPost&&board.length===5&&net>0,
       spot:playedPost?{board,pot:6,bet:3,call:net>0}:null});
@@ -29,14 +29,17 @@ function selectedHands(){
   if(period===1)all=all.slice(-100);
   if(period===2)all=all.slice(-1000);
   if(onlySpots)all=all.filter(x=>x.spot);
-  return all;
+  return all.filter(h=>depthMatches(h)&&(!opponent||Object.values(h.rivals||{}).includes(opponent)));
 }
 function stats(){
+  cancelAudit();
+  if(auditRange>=P.presets.length+ranges.length)auditRange=2;
   const data=selectedHands();
   const hands=data.filter(h=>positionFilter==='Все'||h.pos===positionFilter);
   const stats=Records.summary(hands);
   const fmt=x=>x===null?'—':pct(x);
-  const actions=demo?btn('Закрыть пример','demo','','primary'):btn('Импорт .txt','import:txt','upload','primary');
+  const example=played.some(x=>+x.mtt===gameType)?btn('Пример','demo','play','flat'):'';
+  const actions=demo?btn('Закрыть пример','demo','','primary'):example+btn('Импорт .txt','import:txt','upload','primary');
   const train=hands.some(h=>h.spot)?btn('Тренировка','startDrills','trainer'):'';
   main.innerHTML=top('Статистика',train+actions)+`<div class="between filters">
     ${demo?'<span class="badge sim">Учебный пример · вымышленные данные</span>':segments(['Кэш','Турниры'],gameType,'gameType')}
@@ -47,7 +50,7 @@ function stats(){
       <div class="row">${btn('Выбрать файлы','import:txt','upload','primary')}${btn('Посмотреть пример','demo','play')}</div></section>`;
     return;
   }
-  main.innerHTML+=`<section class="performance">
+  main.innerHTML+=reviewFilters()+`<section class="performance">
     <div class="between">${heading(positionFilter==='Все'?'Результат по раздачам':'Результат · '+positionFilter,'trend')}
     <button class="flat" data-act="statHelp">${icon('help',16)}Как читать</button></div>
     <div class="numbers">
@@ -64,7 +67,7 @@ function stats(){
         return !group.n?'':`<tr class="${pos===positionFilter?'chosen':''}"><td>${btn(pos,'position:'+pos,'','flat')}</td><td>${group.n}</td><td>${fmt(group.vpip)}</td><td>${fmt(group.pfr)}</td><td>${fmt(group.threeBet)}</td><td class="${valueClass(group.net)}">${signed(group.net)}</td><td>${signed(group.per100)}</td></tr>`;
       }).join('')}</tbody></table></div>
     </section>
-    <section id="played"></section>
+    ${profilePanel(hands)}${auditPanel(hands)}<section id="played"></section>
     ${demo?'':`<div class="between clean">${btn('Удалить импорт','clearHands','trash','flat')}${btn('Новый импорт','import:txt','upload','flat')}</div>`}`;
   if(stats.n)connectCurve(hands,stats);
   renderHands(hands);
@@ -112,12 +115,12 @@ function renderHands(hands){
       <b class="${valueClass(h.net)}">${signed(h.net)} BB</b>
       <div>${h.spot?btn('Разобрать','replay:'+h.id):h.showdown?'Вскрытие':'—'}</div></div>`).join('')}`;
 }
-function replay(id){
+function replay(id,keys){
   const h=(demo?samples:played).find(x=>x.id===id);
   if(!h?.spot)return;
   const {bet,pot,board,call}=h.spot;
   review={call,pos:h.pos,mtt:h.mtt,demo};
-  game={...defaults(),hero:h.hero.slice(),board:board.slice(),pot,bet};
+  game={...defaults(),keys:keys||[...P.matrix],hero:h.hero.slice(),board:board.slice(),pot,bet};
   graph=0;location.hash='analysis';
 }
 function statHelp(){
@@ -127,11 +130,16 @@ function statHelp(){
     <p>Кнопки «100 рук» и «1 000 рук» ограничивают выборку последними раздачами. Затем применяются фильтры решений и позиции. Нажмите позицию в таблице, чтобы перестроить график.</p>`);
 }
 function changeStats(key,v){
+  profilePage=0;
+  if(key==='resetFilters'||key==='gameType'||key==='demo'){depthFilter=0;opponent='';}
+  if(key==='resetFilters'){period=0;onlySpots=false;}
+  if(key==='opponent')opponent=v||'';
   if(key==='gameType'){gameType=+v;demo=false;}
   if(key==='demo'){demo=!demo;period=0;onlySpots=false;}
   if(key==='period')period=+v;
   if(key==='onlySpots')onlySpots=!onlySpots;
-  positionFilter=key==='position'?v:'Все';
+  if(key==='position')positionFilter=v;
+  if(['resetFilters','gameType','demo'].includes(key))positionFilter='Все';
   listPage=0;stats();
 }
 function storePlayed(list){
@@ -142,6 +150,8 @@ function importDialog(type){
   const txt=type==='txt';
   showDialog(txt?'Импорт PokerStars':'Импорт сценариев RiverLab',`<p>${txt?'Выберите файлы .txt с англоязычными историями NL Hold’em. Кэш и турниры будут разделены. Загружайте руки одного игрока.':'Выберите CSV, выгруженный в разделе «История». Эквити и EV будут рассчитаны заново.'}</p>
     <p>Данные обрабатываются в браузере. До подтверждения записи не добавляются.</p>
+    ${txt?`<label class="alias"><input type="checkbox" id="useAliases" ${globalThis.crypto?.subtle?'checked':'disabled'}>
+      ${globalThis.crypto?.subtle?'Объединять соперников под локальными псевдонимами':'Профили недоступны. Откройте приложение через HTTPS или localhost.'}</label>`:''}
     <input type="file" id="sourceFile" accept=".${type}" ${txt?'multiple':''}>
     <p id="importStatus" role="status"></p><div id="importReport"></div>`);
   $('#sourceFile').onchange=async e=>{
@@ -151,13 +161,14 @@ function importDialog(type){
       $('#importStatus').textContent='За один раз можно выбрать до 32 МБ.';return;
     }
     e.target.disabled=true;
+    if(txt)$('#useAliases').disabled=true;
     $('#importStatus').textContent='Чтение файлов…';
     try{
       const source=await Promise.all(files.map(f=>f.text()));
       if(!modal.open || !e.target.isConnected)return;
       const workerCode=`const p=(${mathFactory.toString()})();const records=(${recordsFactory.toString()})(p);const scenarios=(${scenarioFactory.toString()})(p);
-        onmessage=({data})=>{try{
-          const result=data.txt?records.parseFile(data.text):scenarios.parseFile(data.text,data.ids,(done,total)=>postMessage({done,total}));
+        onmessage=async({data})=>{try{
+          const result=data.txt?await records.profileFile(data.text,data.salt):scenarios.parseFile(data.text,data.ids,(done,total)=>postMessage({done,total}));
           postMessage({result});
         }catch(error){postMessage({error:error.message});}}`;
       const url=URL.createObjectURL(new Blob([workerCode],{type:'text/javascript'}));
@@ -177,7 +188,7 @@ function importDialog(type){
           (fresh.length?`<p>Кэш ${cash} · Турниры ${fresh.length-cash}</p>${btn('Добавить','acceptImport','check','primary')}`:'')+btn('Другие файлы','import:'+type,'','flat');
       };
       transfer.onerror=()=>{cancelImport();$('#importStatus').textContent='Не удалось прочитать файл.';};
-      transfer.postMessage({txt,text:source.join('\n\n'),ids:txt?[]:saved.map(({g,time})=>Scenarios.inputFields(g,time).join(','))});
+      transfer.postMessage({txt,salt:txt&&$('#useAliases').checked?aliasSalt():null,text:source.join('\n\n'),ids:txt?[]:saved.map(({g,time})=>Scenarios.inputFields(g,time).join(','))});
     }catch{if($('#importStatus'))$('#importStatus').textContent='Ошибка при чтении. Проверьте доступ к файлу.';}
   };
 }

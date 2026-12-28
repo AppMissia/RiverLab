@@ -438,6 +438,80 @@ button:disabled[data-act^="step"]{opacity:.35}
   nav a{flex-direction:row;font-size:11px;gap:4px;height:100%}
   nav a svg{width:15px}
 }
+
+/* Strategy tools */
+.labTabs{display:flex;gap:4px;padding:4px;border:1px solid #343841;background:#191c22;border-radius:10px}
+.labTabs a{font-size:13px;color:var(--muted);border-radius:7px;padding:7px 13px;text-align:center}
+.labTabs a.active{background:#254238;color:var(--green)}
+.labTabs a:hover{color:var(--ink)}
+.lab p,.rangeSave,.libraryItem p{font-size:13px}
+.lab .call,.lab .actions{margin-top:20px}
+.lab .mtt h3{margin-top:17px}
+.lab .mtt>.between h3{margin-top:0}
+.lab .mtt>.between{flex-wrap:wrap}
+.lab .matrix button{font-size:12px;height:auto;aspect-ratio:.94}
+.matrix button.off{background:#472932;color:#ffb3c1;border-color:#56363f}
+.matrix button.unsure{background:#594a30;color:#f9d99f;border-color:#826b41}
+.matrix button.selected,.riverDeck button.selected{outline:2px solid white;outline-offset:1px;z-index:1}
+.pushLegend{font-size:12px;flex-wrap:wrap;margin:14px 0 24px;color:var(--yellow)}
+.lab strong{font-size:21px}
+.riverDeck{display:grid;grid-template-columns:repeat(13,1fr);gap:3px}
+.riverDeck button{padding:5px 0;border-radius:5px}
+.riverDeck .mini{margin:0;flex-direction:column;font-size:13px}
+.riverDeck button:disabled{opacity:.2}
+.comboList{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;max-height:390px;overflow:auto}
+.comboList>div{display:flex;align-items:center;padding:8px;border:1px solid #323640;border-radius:6px;gap:2px}
+.comboList>div b{margin-left:auto;color:var(--green)}
+.comboList .mini{margin:0 3px 0 0}
+.rangeSave{margin-bottom:14px}
+.rangeSave .row{margin-top:10px;gap:8px;flex-wrap:wrap}
+.rangeSave input,.rangeSave select{padding:8px;border-radius:7px;border:1px solid var(--line);margin:0;max-width:100%;background:#11141b}
+.rangeSave input,#rangeSelect{flex:1;min-width:110px}
+#rangeFeedback{color:var(--green)}
+.libraryItem{padding:18px 0;border-top:1px solid var(--line);flex-wrap:wrap;overflow-wrap:anywhere}
+.libraryItem p{margin:3px 0}
+.answerMap{margin:0}
+.answerMap button{font-size:12px}
+@media(max-width:980px){.top{flex-wrap:wrap}}
+@media(max-width:570px){
+  .labTabs{max-width:100%;gap:2px}
+  .labTabs a{padding:7px 9px;font-size:12px}
+  .lab .matrix,.riverDeck,.answerMap{gap:2px}
+  .lab .matrix button,.answerMap button{font-size:clamp(8px,2.48vw,12px);aspect-ratio:.82}
+  .lab .matrix button{border-radius:3px}
+  .lab .actions{flex-wrap:wrap}
+  .riverDeck .mini{font-size:11px}
+  .riverDeck .mini svg{width:12px}
+  .lab .triple{gap:5px}
+  .lab .triple label{font-size:11px}
+  .comboList{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .comboList>div{padding:5px;font-size:12px}
+  .pushLegend{font-size:11px}
+  .libraryItem .row{flex-wrap:wrap}
+}
+
+.alias{display:flex;gap:6px;align-items:center;margin:8px 0 14px}
+.alias input{accent-color:var(--green)}
+.depth{margin:14px 0;flex-wrap:wrap}
+.postStats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:18px 0}
+.postStats>div{color:var(--muted);font-size:13px}
+.postStats b{display:block;font-size:21px;line-height:1.7;color:var(--ink)}
+#profiles .overflow td span{color:var(--muted);display:block;font-size:12px}
+#profiles .overflow td{display:table-cell}
+#profiles .overflow th{display:table-cell}
+#profiles .overflow td:first-child button{color:var(--green);white-space:nowrap}
+#profiles details{border-top:1px solid var(--line);padding-top:12px}
+#profiles details p,#audit p{font-size:13px}
+#audit select,[name=drillRange]{max-width:min(270px,65vw)}
+#rangeQuiz h2{overflow-wrap:anywhere}
+#audit .between{flex-wrap:wrap}
+.auditLine{margin-top:11px;padding-top:11px;border-top:1px solid var(--line);font-size:13px}
+@media(max-width:620px){
+  .postStats{grid-template-columns:1fr 1fr}
+  #profiles .overflow td:first-child,#profiles .overflow th:first-child{position:static}
+  #profiles .overflow td,#profiles .overflow th{padding:7px}
+  .postStats b{font-size:18px}
+}
 </style>
 <!--
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
@@ -682,7 +756,7 @@ Open Sans subset for RiverLab, Latin and Cyrillic glyphs only.
 <nav></nav><button id="help" class="flat"></button>
 </div></header>
 <main class="wrap"></main>
-<footer class="wrap"><span>RiverLab · NL Hold’em</span><span>Расчёты выполняются на вашем устройстве</span></footer>
+<footer class="wrap"><span>RiverLab 0.4.0 · NL Hold’em</span><span>Расчёты выполняются на вашем устройстве</span></footer>
 <dialog id="modal"></dialog>
 <div id="toast" role="status"></div>
 <script>(()=>{ // Each card is four times its rank index plus its suit index.
@@ -1032,7 +1106,7 @@ function recordsFactory(poker) {
     if(offset===3 && ids.length>=6) return 'UTG';
     return positionNames[10-ids.length+offset];
   }
-  function parseHand(block) {
+  function parseHand(block,identify) {
     const lines = block.split('\n').map(x=>x.trim()).filter(Boolean);
     const head = lines[0];
     const id = head.match(/^PokerStars(?: Zoom)? Hand #(\d+):/i)?.[1];
@@ -1060,7 +1134,7 @@ function recordsFactory(poker) {
       const seat=who===name?0:players.get(who)?.seat;
       events.push([board.length,seat,move,+(value/bb).toFixed(5),+((pot-returned-awarded)/bb).toFixed(5)]);
     }
-    let pot=0, net=0, board=[], raised=false, vpip=false, pfr=false;
+    let pot=0, net=0, board=[], vpip=false, pfr=false;
     let actionCount=0, returned=0, paid=0, awarded=0, firstRaise=0, threeBet=null;
     let streetBets=0, high=0, spot=null, showdown=false;
     function pay(player,delta){
@@ -1072,7 +1146,7 @@ function recordsFactory(poker) {
     for(const line of lines.slice(1,summary)){
       const seat = line.match(/^Seat (\d+): (.+) \(([\d.,$€£]+) in chips(?:, [^)]*)?\)(.*)$/);
       if(seat){
-        if(!seat[4].includes('sitting out'))players.set(seat[2],{seat:+seat[1],left:amount(seat[3]),put:0,live:true});
+        if(!seat[4].includes('sitting out'))players.set(seat[2],{seat:+seat[1],left:amount(seat[3]),start:amount(seat[3]),put:0,live:true,canThree:null});
         continue;
       }
       if(/^\*\*\* (FLOP|TURN|RIVER) \*\*\*/.test(line)){
@@ -1119,13 +1193,17 @@ function recordsFactory(poker) {
       }
       const move=command.split(' ')[0];
       if(!['bets','calls','raises','checks','folds'].includes(move))continue;
+      if(!board.length){
+        if(firstRaise===1 && !p.raised && p.canThree===null && p.put+p.left>high+1e-6 && [...players.values()].some(q=>q!==p&&q.live&&q.left+q.put>high+1e-6))
+          p.canThree=move==='raises';
+        p.raised ||= move==='raises';
+      }
       if(self){
         actionCount++;
         if(!board.length){
           vpip ||= ['raises','calls'].includes(move);
           pfr ||= move==='raises';
-          if(firstRaise===1 && !raised && threeBet===null && p.put+p.left>high+1e-6 && [...players.values()].some(q=>q!==p&&q.live&&q.left+q.put>high+1e-6))threeBet=move==='raises';
-          raised ||= move==='raises';
+          threeBet=p.canThree;
         }
         // Keep only the last heads-up decision facing a single postflop bet.
         if(board.length && streetBets===1 && high>0 && pot>high && !p.put && high<=p.left+1e-6 &&
@@ -1152,27 +1230,101 @@ function recordsFactory(poker) {
     if(Math.abs(paid-(pot-returned))>1e-5 || Math.abs(paid-awarded-amount(total[2]))>1e-5)fail('Не сходится сумма банка');
     if(!name || !players.has(name) || hero.length!==2 || new Set([...hero,...board]).size!==hero.length+board.length)fail('Нет корректных карт игрока');
     const pos=position([...players.values()].map(p=>p.seat),button,players.get(name).seat);
-    return {id,time,mtt,pos,hero,board,bb,currency,buyIn,tourId,events,realNet:+net.toFixed(5),net:Math.round(net/bb*1e6)/1e6,vpip,pfr,threeBet,
+    const rivals={},canThree={};
+    for(const [player,v] of players){
+      canThree[player===name?0:v.seat]=v.canThree;
+      if(identify&&player!==name)rivals[v.seat]=identify(player);
+    }
+    const depth=players.get(name).start/bb;
+    return {id,time,mtt,pos,hero,board,depth,rivals,canThree,bb,currency,buyIn,tourId,events,realNet:+net.toFixed(5),net:Math.round(net/bb*1e6)/1e6,vpip,pfr,threeBet,
       active:actionCount>0,showdown:showdown&&players.get(name).live,spot};
   }
-  function parseFile(text){
+  function parseFile(text,identify){
     const hands=[],errors={};
     const blocks=text.replace(/\r/g,'').replace(/\uFEFF/g,'').split(/(?=^PokerStars(?: Zoom)? Hand #)/im);
     for(const block of blocks){
       if(!/^PokerStars(?: Zoom)? Hand #/i.test(block))continue;
-      try{hands.push(parseHand(block));}
+      try{hands.push(parseHand(block,identify));}
       catch(e){errors[e.message]=(errors[e.message]||0)+1;}
     }
     if(!hands.length&&!Object.keys(errors).length)errors['Нет раздач PokerStars на английском языке']=1;
     return {hands,errors};
   }
+  async function profileFile(text,salt){
+    if(!globalThis.crypto?.subtle||!salt)return parseFile(text);
+    const cache=new Map(),encoder=new TextEncoder();
+    const result=parseFile(text,name=>{
+      if(!cache.has(name))cache.set(name,cache.size);
+      return cache.get(name);
+    });
+    const ids=await Promise.all([...cache.keys()].map(async name=>{
+      const bytes=await crypto.subtle.digest('SHA-256',encoder.encode(salt+'\n'+name));
+      return [...new Uint8Array(bytes).slice(0,8)].map(x=>x.toString(16).padStart(2,'0')).join('');
+    }));
+    for(const hand of result.hands)for(const seat of Object.keys(hand.rivals))hand.rivals[seat]=ids[hand.rivals[seat]];
+    return result;
+  }
+  // Per-seat observations share the same opportunity definition. A missing
+  // opportunity is represented by null, not by a negative response.
+  function observe(hand,seat){
+    let pre=false,vpip=false,pfr=false,aggressor=null,raised=0,three=null;
+    let cbet=null,foldCbet=null,opened=false,facing=false,folded=false,saw=false;
+    let aggression=0,actions=0;
+    for(const [street,id,move] of hand.events||[]){
+      if(move==='board'&&street===3)saw=!folded;
+      if(!['calls','raises','folds','checks','bets'].includes(move))continue;
+      const mine=id===seat;
+      if(mine&&move==='folds')folded=true;
+      if(street===0){
+        if(mine){
+          pre=true;
+          if(raised===1&&!pfr&&three===null)three=move==='raises';
+          vpip ||= move==='calls'||move==='raises';
+          pfr ||= move==='raises';
+        }
+        if(move==='raises'){aggressor=id;raised++;}
+        continue;
+      }
+      if(mine){actions++;if(move==='raises'||move==='bets')aggression++;}
+      if(street!==3)continue;
+      if(mine&&aggressor===seat&&!opened&&cbet===null)cbet=move==='bets';
+      if(mine&&facing&&aggressor!==seat&&foldCbet===null)foldCbet=move==='folds';
+      if(move==='bets'){opened=true;facing=id===aggressor;}
+      if(move==='raises')facing=false;
+    }
+    if(hand.canThree&&Object.hasOwn(hand.canThree,seat))three=hand.canThree[seat];
+    return {vpip:pre?vpip:null,pfr:pre?pfr:null,three,cbet,foldCbet,aggression,actions,
+      wtsd:seat===0&&saw?hand.showdown:null};
+  }
+  function profiles(hands){
+    const groups=new Map();
+    function add(id,x){
+      if(!groups.has(id))groups.set(id,{id,n:0});
+      const row=groups.get(id);
+      row.n++;
+      for(const key of ['vpip','pfr','three','cbet','foldCbet','wtsd','af']){
+        const stat=row[key]??={yes:0,n:0,value:null};
+        if(key==='af'){stat.yes+=x.aggression;stat.n+=x.actions;}
+        else if(x[key]!==null){stat.n++;stat.yes+=Number(x[key]);}
+        stat.value=stat.n?stat.yes/stat.n:null;
+      }
+    }
+    for(const h of hands)if(h.events){
+      add('me',observe(h,0));
+      for(const [seat,id] of Object.entries(h.rivals||{}))add(id,observe(h,+seat));
+    }
+    return [...groups.values()].sort((a,b)=>b.n-a.n);
+  }
+
   function merge(older,newer){
     const ids=new Map(older.map(x=>[x.id,x]));
     let updated=0;
     const fresh=newer.filter(x=>{
       const prev=ids.get(x.id);
       if(prev){
-        if(prev.events||!x.events||prev.hero.join()!==x.hero.join())return false;
+        const richer=(!prev.events&&x.events)||(prev.depth==null&&x.depth!=null)||
+          (!Object.keys(prev.rivals||{}).length&&Object.keys(x.rivals||{}).length);
+        if(!richer||prev.hero.join()!==x.hero.join())return false;
         updated++;
       }
       ids.set(x.id,x);return true;
@@ -1196,7 +1348,7 @@ function recordsFactory(poker) {
     return {n,net,per100:n?100*net/n:null,drawdown,curve,
       vpip:rate(active,'vpip'),pfr:rate(active,'pfr'),threeBet:rate(faced,'threeBet'),opportunities:faced.length};
   }
-  return {parseFile,merge,summary,positionNames};
+  return {parseFile,profileFile,profiles,merge,summary,positionNames};
 }
 if(typeof module!=='undefined')module.exports=recordsFactory;
 
@@ -1340,7 +1492,10 @@ function stakes(g,sol=false){
     ${extras.length?`<div class="money">${extras.map((b,i)=>field('Ставка '+(i+2),'b'+i,b)).join('')}</div>`:''}
     <div class="row">${btn('⅓ · ⅔ · банк','presetBets:0','','chip')}${btn('½ · банк · 1½','presetBets:1','','chip')}</div>
   </div>`:'';
-  const controls=g.mtt?`<div class="mtt">
+  return `<div class="money">${field('Банк до ставки','pot',g.pot)}${field(sol?extras.length?'Ставка 1':'Ваша ставка':'Ставка соперника','bet',g.bet)}</div>${sizes}${tableRules(g)}`;
+}
+function tableRules(g){
+  return g.mtt?`<div class="mtt">
     <div class="between"><h3>Выплаты ICM ${info('icm','Что такое ICM')}</h3>
     <label>Игроков <select name="players">${Array.from({length:9},(_,i)=>`<option ${g.stacks.length===i+2?'selected':''}>${i+2}</option>`).join('')}</select></label></div>
     <p>Стеки до ставки, без банка. Только вы и соперник участвуете в раздаче. Укажите 0 для мест без выплат.</p>
@@ -1349,7 +1504,7 @@ function stakes(g,sol=false){
     `<details class="rake" ${g.rake?'open':''}><summary>Рейк и лимит комиссии</summary>
     <div class="money">${field('Рейк','rake',g.rake||0,'%')}${field('Лимит на банк','cap',g.cap||0)}</div>
     <p>Укажите условия своего стола. Рейк 0% отключает комиссию. Лимит 0 снимает ограничение суммы.</p></details>`;
-  return `<div class="money">${field('Банк до ставки','pot',g.pot)}${field(sol?extras.length?'Ставка 1':'Ваша ставка':'Ставка соперника','bet',g.bet)}</div>${sizes}${controls}`;
+
 }
 function resizeField(g,n){
   g.stacks=g.stacks.slice(0,n);g.prizes=g.prizes.slice(0,n);
@@ -1382,8 +1537,10 @@ const tips={
  eq:['Эквити и диапазоны','Эквити — средняя доля банка при вскрытии. Против одного игрока это вероятность победы плюс половина вероятности дележа. Каждая доступная комбинация соперника в выбранном диапазоне равновероятна. Карты на руках и на столе исключаются. Нажмите на рубашки, чтобы задать конкретную руку.'],
  ev:['Цена колла','Банк P указан до ставки B. После колла в банке P + 2B. Шансы банка равны B / (P + 2B). EV колла в больших блайндах (BB) равняется эквити × (P + 2B) − B. Фолд имеет EV 0 относительно текущего решения. Если в банке 10 BB и соперник ставит 5 BB, нужно 5 / 20 = 25% эквити. При рейке из итогового банка вычитается комиссия с учётом лимита. Ставка, которую не уравняли, в комиссию не входит. Рейзы и последующие ставки исключены.'],
  icm:['Турниры и ICM','Модель ICM переводит стеки в ожидаемые выплаты. Шанс первого места равен доле фишек. Для каждого следующего места учитываются все возможные наборы победителей и оставшиеся фишки. Поддерживается от 2 до 10 стеков. Для каждого исхода вычисляем выплату и сравниваем с фолдом. Порог эквити учитывает текущую вероятность дележа. В турнире возможен прибыльный по фишкам, но убыточный по деньгам колл. Баунти и разница в уровне игры не учтены.'],
- solver:['Как работает солвер','Игра на ривере после чека соперника. Вы в позиции (IP) выбираете чек или одну из заданных ставок. Соперник (OOP) отвечает фолдом или коллом. Алгоритм минимизации сожаления (CFR с отсечением отрицательных значений) уточняет стратегии обеих сторон и усредняет их с линейными весами. Сумма выгод от лучших односторонних отклонений показывает остаточную ошибку равновесия в этой модели. Для ICM и зависящего от ставки рейка игра не имеет постоянной суммы, сходимость не гарантирована.'],
- stats:['Точность расчётов','От флопа до ривера перебираются все совместимые комбинации и варианты борда. На префлопе используется 120 000 воспроизводимых случайных раздач. Интервал ± для EV — приближённая 95%-ная погрешность симуляции, без учёта ошибок в выборе диапазона. Все данные сохраняются только в данном браузере.']
+ solver:['Как работает солвер','На ривере можно задать до трёх размеров ставки. В режиме двух улиц доступен один размер на каждой. Соперник начинает каждую улицу с чека. Вы в позиции (IP) выбираете чек или одну из заданных ставок. Соперник (OOP) отвечает фолдом или коллом. Алгоритм минимизации сожаления (CFR с отсечением отрицательных значений) уточняет стратегии обеих сторон и усредняет их с линейными весами. Сумма выгод от лучших односторонних отклонений показывает остаточную ошибку равновесия в этой модели. Для ICM и зависящего от ставки рейка игра не имеет постоянной суммы, сходимость не гарантирована.'],
+ push:['Пуш или фолд','Когда до малого блайнда все сбросили карты, в банке остаются блайнды 0,5 и 1 BB и возможные анте. Введите стеки после обязательных взносов. Если большой блайнд короче, учитывается только сумма, которую он может уравнять. Вероятность колла вычисляется по вашему диапазону BB с поправкой на блокеры. При фолде BB рейк равен нулю. Матрица сравнивает два действия при фиксированном диапазоне ответа. Лимпы и меньшие рейзы здесь не рассматриваются.'],
+ ranges:['Свои диапазоны','Создайте диапазон в разделе «Тренажёр → Диапазоны» или сохраните его прямо из окна выбора рук. Результат пуша можно сохранить одной кнопкой. В группу попадут руки с оценкой EV выше погрешности. Для проверки памяти нажмите «Тренировка» напротив названия.'],
+ stats:['Точность расчётов','От флопа до ривера перебираются все совместимые комбинации и варианты борда. До флопа анализатор проводит 120 000 воспроизводимых симуляций. В режиме «Пуш или фолд» можно задать от 2 000 до 30 000 симуляций на группу рук. Интервал ± для EV — приближённая 95%-ная погрешность симуляции, без учёта ошибок в выборе диапазона. Все данные сохраняются только в данном браузере.']
 };
 function help(key){
  const entries=key?[tips[key]]:Object.values(tips);
@@ -1405,10 +1562,10 @@ const sampleHands=()=>{
     const j=i%10;
     const pos=['BTN','SB','BB','UTG','HJ','CO'][i%6];
     const net=[4.5,-.5,-1,0,0,-3,1.5,0,0,2,-9,-1,0,3.5,5,-1,2,0,-.5,0,0,0,1.5,-2,2.5,-3,6,0,0,1.5][i%30];
-    const hero=P.parse(['AhKh','9c3d','KdQd','8h3c','5s2s','JhJc','AsQc','5h2h','6c2h','9h9c'][j]);
+    const hero=P.parse(['AhKh','9c3d','KdQd','8h3c','5s2s','JhJc','AsQc','5h2h','6c2h','9d9c'][j]);
     const board=P.parse(['Qh9s4h2c8d','Ks7c2d','Jd9c6s4h','Js9h8s3s5d'][i%4]);
     const playedPost=[0,2,5,9].includes(j);
-    list.push({id:String(i+1),time:Date.UTC(2025,0,1,10,i),mtt:false,pos,hero,
+    list.push({id:String(i+1),time:Date.UTC(2025,0,1,10,i),depth:[12,20,46,100][i%4],mtt:false,pos,hero,
       board:playedPost?board:[],net,active:true,vpip:playedPost||j===6,pfr:j===0||j===6||j===9,threeBet:j===9?true:j%3===1?false:null,
       showdown:playedPost&&board.length===5&&net>0,
       spot:playedPost?{board,pot:6,bet:3,call:net>0}:null});
@@ -1421,14 +1578,17 @@ function selectedHands(){
   if(period===1)all=all.slice(-100);
   if(period===2)all=all.slice(-1000);
   if(onlySpots)all=all.filter(x=>x.spot);
-  return all;
+  return all.filter(h=>depthMatches(h)&&(!opponent||Object.values(h.rivals||{}).includes(opponent)));
 }
 function stats(){
+  cancelAudit();
+  if(auditRange>=P.presets.length+ranges.length)auditRange=2;
   const data=selectedHands();
   const hands=data.filter(h=>positionFilter==='Все'||h.pos===positionFilter);
   const stats=Records.summary(hands);
   const fmt=x=>x===null?'—':pct(x);
-  const actions=demo?btn('Закрыть пример','demo','','primary'):btn('Импорт .txt','import:txt','upload','primary');
+  const example=played.some(x=>+x.mtt===gameType)?btn('Пример','demo','play','flat'):'';
+  const actions=demo?btn('Закрыть пример','demo','','primary'):example+btn('Импорт .txt','import:txt','upload','primary');
   const train=hands.some(h=>h.spot)?btn('Тренировка','startDrills','trainer'):'';
   main.innerHTML=top('Статистика',train+actions)+`<div class="between filters">
     ${demo?'<span class="badge sim">Учебный пример · вымышленные данные</span>':segments(['Кэш','Турниры'],gameType,'gameType')}
@@ -1439,7 +1599,7 @@ function stats(){
       <div class="row">${btn('Выбрать файлы','import:txt','upload','primary')}${btn('Посмотреть пример','demo','play')}</div></section>`;
     return;
   }
-  main.innerHTML+=`<section class="performance">
+  main.innerHTML+=reviewFilters()+`<section class="performance">
     <div class="between">${heading(positionFilter==='Все'?'Результат по раздачам':'Результат · '+positionFilter,'trend')}
     <button class="flat" data-act="statHelp">${icon('help',16)}Как читать</button></div>
     <div class="numbers">
@@ -1456,7 +1616,7 @@ function stats(){
         return !group.n?'':`<tr class="${pos===positionFilter?'chosen':''}"><td>${btn(pos,'position:'+pos,'','flat')}</td><td>${group.n}</td><td>${fmt(group.vpip)}</td><td>${fmt(group.pfr)}</td><td>${fmt(group.threeBet)}</td><td class="${valueClass(group.net)}">${signed(group.net)}</td><td>${signed(group.per100)}</td></tr>`;
       }).join('')}</tbody></table></div>
     </section>
-    <section id="played"></section>
+    ${profilePanel(hands)}${auditPanel(hands)}<section id="played"></section>
     ${demo?'':`<div class="between clean">${btn('Удалить импорт','clearHands','trash','flat')}${btn('Новый импорт','import:txt','upload','flat')}</div>`}`;
   if(stats.n)connectCurve(hands,stats);
   renderHands(hands);
@@ -1504,12 +1664,12 @@ function renderHands(hands){
       <b class="${valueClass(h.net)}">${signed(h.net)} BB</b>
       <div>${h.spot?btn('Разобрать','replay:'+h.id):h.showdown?'Вскрытие':'—'}</div></div>`).join('')}`;
 }
-function replay(id){
+function replay(id,keys){
   const h=(demo?samples:played).find(x=>x.id===id);
   if(!h?.spot)return;
   const {bet,pot,board,call}=h.spot;
   review={call,pos:h.pos,mtt:h.mtt,demo};
-  game={...defaults(),hero:h.hero.slice(),board:board.slice(),pot,bet};
+  game={...defaults(),keys:keys||[...P.matrix],hero:h.hero.slice(),board:board.slice(),pot,bet};
   graph=0;location.hash='analysis';
 }
 function statHelp(){
@@ -1519,11 +1679,16 @@ function statHelp(){
     <p>Кнопки «100 рук» и «1 000 рук» ограничивают выборку последними раздачами. Затем применяются фильтры решений и позиции. Нажмите позицию в таблице, чтобы перестроить график.</p>`);
 }
 function changeStats(key,v){
+  profilePage=0;
+  if(key==='resetFilters'||key==='gameType'||key==='demo'){depthFilter=0;opponent='';}
+  if(key==='resetFilters'){period=0;onlySpots=false;}
+  if(key==='opponent')opponent=v||'';
   if(key==='gameType'){gameType=+v;demo=false;}
   if(key==='demo'){demo=!demo;period=0;onlySpots=false;}
   if(key==='period')period=+v;
   if(key==='onlySpots')onlySpots=!onlySpots;
-  positionFilter=key==='position'?v:'Все';
+  if(key==='position')positionFilter=v;
+  if(['resetFilters','gameType','demo'].includes(key))positionFilter='Все';
   listPage=0;stats();
 }
 function storePlayed(list){
@@ -1534,6 +1699,8 @@ function importDialog(type){
   const txt=type==='txt';
   showDialog(txt?'Импорт PokerStars':'Импорт сценариев RiverLab',`<p>${txt?'Выберите файлы .txt с англоязычными историями NL Hold’em. Кэш и турниры будут разделены. Загружайте руки одного игрока.':'Выберите CSV, выгруженный в разделе «История». Эквити и EV будут рассчитаны заново.'}</p>
     <p>Данные обрабатываются в браузере. До подтверждения записи не добавляются.</p>
+    ${txt?`<label class="alias"><input type="checkbox" id="useAliases" ${globalThis.crypto?.subtle?'checked':'disabled'}>
+      ${globalThis.crypto?.subtle?'Объединять соперников под локальными псевдонимами':'Профили недоступны. Откройте приложение через HTTPS или localhost.'}</label>`:''}
     <input type="file" id="sourceFile" accept=".${type}" ${txt?'multiple':''}>
     <p id="importStatus" role="status"></p><div id="importReport"></div>`);
   $('#sourceFile').onchange=async e=>{
@@ -1543,13 +1710,14 @@ function importDialog(type){
       $('#importStatus').textContent='За один раз можно выбрать до 32 МБ.';return;
     }
     e.target.disabled=true;
+    if(txt)$('#useAliases').disabled=true;
     $('#importStatus').textContent='Чтение файлов…';
     try{
       const source=await Promise.all(files.map(f=>f.text()));
       if(!modal.open || !e.target.isConnected)return;
       const workerCode=`const p=(${mathFactory.toString()})();const records=(${recordsFactory.toString()})(p);const scenarios=(${scenarioFactory.toString()})(p);
-        onmessage=({data})=>{try{
-          const result=data.txt?records.parseFile(data.text):scenarios.parseFile(data.text,data.ids,(done,total)=>postMessage({done,total}));
+        onmessage=async({data})=>{try{
+          const result=data.txt?await records.profileFile(data.text,data.salt):scenarios.parseFile(data.text,data.ids,(done,total)=>postMessage({done,total}));
           postMessage({result});
         }catch(error){postMessage({error:error.message});}}`;
       const url=URL.createObjectURL(new Blob([workerCode],{type:'text/javascript'}));
@@ -1569,7 +1737,7 @@ function importDialog(type){
           (fresh.length?`<p>Кэш ${cash} · Турниры ${fresh.length-cash}</p>${btn('Добавить','acceptImport','check','primary')}`:'')+btn('Другие файлы','import:'+type,'','flat');
       };
       transfer.onerror=()=>{cancelImport();$('#importStatus').textContent='Не удалось прочитать файл.';};
-      transfer.postMessage({txt,text:source.join('\n\n'),ids:txt?[]:saved.map(({g,time})=>Scenarios.inputFields(g,time).join(','))});
+      transfer.postMessage({txt,salt:txt&&$('#useAliases').checked?aliasSalt():null,text:source.join('\n\n'),ids:txt?[]:saved.map(({g,time})=>Scenarios.inputFields(g,time).join(','))});
     }catch{if($('#importStatus'))$('#importStatus').textContent='Ошибка при чтении. Проверьте доступ к файлу.';}
   };
 }
@@ -1614,10 +1782,9 @@ let drill=null;
 function availableDrills(){
   return selectedHands().filter(h=>h.spot&&(positionFilter==='Все'||h.pos===positionFilter));
 }
-function startDrills(){
-  const hands=availableDrills();
+function startDrills(hands=availableDrills(),range=2){
   if(!hands.length){notify('В выборке нет подходящих решений.');return;}
-  drill={hands,index:0,range:2,demo,correct:0,loss:0,oldLoss:0};
+  drill={hands,index:0,range,demo,correct:0,loss:0,oldLoss:0,wrong:[]};
   location.hash='trainer';
 }
 function drillView(){
@@ -1628,18 +1795,19 @@ function drillView(){
       <div class="metrics"><div>Упущенное EV в игре<strong>${num(s.oldLoss,2)} BB</strong></div>
       <div>Упущенное EV в тренировке<strong>${num(s.loss,2)} BB</strong></div></div>
       <p>Потери считаются относительно лучшего из двух действий при выбранных диапазонах. Это оценка в фишках без учёта будущих ставок, рейка и выплат ICM.</p>
-      ${btn('Пройти ещё раз','startDrills','undo','primary')}</section>`;
+      ${s.wrong.length?btn('Повторить ошибки · '+s.wrong.length,'retryDrill','trainer','primary'):''} ${btn('Пройти ещё раз','againDrill','undo')}</section>`;
     return;
   }
   const {board,pot,bet}=h.spot;
+  if(h.retryRange!=null&&!s.started){s.range=h.retryRange;s.started=true;}
   const done=!!s.result;
   main.innerHTML=top('Тренировка по раздачам',finish)+`<div class="layout"><section>
     <div class="between">${heading('Рука '+(s.index+1)+' из '+s.hands.length,'cards')}<small>${s.demo?'Пример':h.mtt?'Турнир':'Кэш'} · ${h.pos} · ${street(board.length)}</small></div>
     <h3>Ваша рука</h3>${cardRow(h.hero,2)}
     <h3>Борд</h3>${cardRow(board,5)}
     <p>Банк до ставки <b>${num(pot,2)} BB</b> · Ставка <b>${num(bet,2)} BB</b></p>
-    <label>Предполагаемый диапазон <select name="drillRange" ${done?'disabled':''}>${P.presets.map((p,i)=>`<option value="${i}" ${s.range===i?'selected':''}>${p.name}</option>`).join('')}</select></label>
-    <p>${s.range===3?'Все доступные комбинации':P.presets[s.range].keys.join(' ')}</p>
+    <label>Предполагаемый диапазон <select name="drillRange" ${done?'disabled':''}>${[...P.presets,...ranges].map((p,i)=>`<option value="${i}" ${s.range===i?'selected':''}>${rangeLabel(p)}</option>`).join('')}</select></label>
+    <p>${s.range===3?'Все доступные комбинации':[...P.presets,...ranges][s.range].keys.join(' ')}</p>
     ${done?btn(s.index+1===s.hands.length?'Посмотреть итоги':'Следующая рука','advance','next','primary'):
       `<div class="row">${btn('Фолд','respond:0','','full')}${btn('Колл','respond:1','','full primary')}</div>`}
     </section><section>
@@ -1651,13 +1819,13 @@ function drillView(){
 function respond(call){
   if(!drill||drill.result)return;
   const h=drill.hands[drill.index];
-  const g={...defaults(),hero:h.hero,board:h.spot.board,pot:h.spot.pot,bet:h.spot.bet,keys:P.presets[drill.range].keys};
+  const g={...defaults(),hero:h.hero,board:h.spot.board,pot:h.spot.pot,bet:h.spot.bet,keys:[...P.presets,...ranges][drill.range].keys};
   try{
     const r=P.analyze(g),d=P.decision(g,r);
     const missed=called=>Math.max(0,d.ev)-(called?d.ev:0);
     const loss=missed(call),oldLoss=missed(h.spot.call);
     drill.loss+=loss;drill.oldLoss+=oldLoss;
-    if(loss<=1e-9)drill.correct++;
+    if(loss<=1e-9)drill.correct++;else drill.wrong.push({...h,retryRange:drill.range});
     drill.result={r,d,g,call,loss,oldLoss};
     drillView();
   }catch(e){notify(e.message);}
@@ -1840,11 +2008,474 @@ function showFrame(){
   const end=frame===h.events.length-1;
   $('#player').innerHTML=`<div class="between"><h3>${h.pos} · ${handText(h.hero)}</h3><span>${street(streetIndex)} · ${frame+1} / ${h.events.length}</span></div>
     ${cardRow(h.board.slice(0,streetIndex),5)}
-    <div class="steps">${h.events.slice(Math.max(0,frame-4),frame+1).map(([n,seat,move,val,pot])=>`<div class="between"><span>${move==='board'?street(n):`${seat?'Место '+seat:'Вы'} · ${labels[move]} ${val?num(val,2)+' BB':''}`}</span><b>${move==='collect'?'':num(pot,2)+' BB'}</b></div>`).join('')}</div>
+    <div class="steps">${h.events.slice(Math.max(0,frame-4),frame+1).map(([n,seat,move,val,pot])=>`<div class="between"><span>${move==='board'?street(n):`${seat?h.rivals?.[seat]?opponentName(h.rivals[seat]):'Место '+seat:'Вы'} · ${labels[move]} ${val?num(val,2)+' BB':''}`}</span><b>${move==='collect'?'':num(pot,2)+' BB'}</b></div>`).join('')}</div>
     <p>${end?'Ваш результат '+signed(h.net)+' BB':'Справа указан банк после действия, до вычета рейка.'}</p>`;
   $('input[name=frame]').value=frame;
   $('[data-act="step:-1"]').disabled=frame===0;
   $('[data-act="step:1"]').disabled=end;
+}
+
+// Two-street, two-player game. OOP checks to IP on each street.
+// Perfect recall: river nodes are indexed by own hand, river and the turn line.
+function solveTurn(g,P,progress=()=>{}){
+  const {board,bet,pot,riverBet,iterations}=g;
+  if(board.length!==4||new Set(board).size!==4)throw Error('Выберите четыре карты.');
+  if(!Number.isInteger(iterations)||iterations<1||iterations>1000)throw Error('Допустимо от 1 до 1000 итераций.');
+  const turn=P.payoffs(g);
+  const u0=P.payoffs({...g,bet:riverBet});
+  const u1=P.payoffs({...g,pot:pot+2*bet,bet:riverBet,
+    stacks:g.mtt?g.stacks.map((x,i)=>i<2?x-bet:x):g.stacks});
+  // Cash payoffs are net of the money already committed on the turn.
+  // ICM payoffs already account for that investment through the stacks.
+  const paid=g.mtt?0:bet;
+  const a=P.combos(g.ip,board),b=P.combos(g.oop,board);
+  const A=a.length,B=b.length,cards=P.deck.filter(c=>!board.includes(c));
+  const pairs=[];
+  for(let i=0;i<A;i++)for(let j=0;j<B;j++){
+    if(a[i].includes(b[j][0])||a[i].includes(b[j][1]))continue;
+    pairs.push([i,j]);
+    if(pairs.length>25000)throw Error('Больше 25 000 пар рук. Сузьте диапазоны для двух улиц.');
+  }
+  if(!pairs.length)throw Error('Нет совместимых рук.');
+  const total=pairs.length*44;
+  const N=n=>new Float64Array(n);
+  const ia=new Uint16Array(total),ib=new Uint16Array(total),rank=new Uint8Array(total);
+  const starts=[];
+  let count=0;
+  for(const c of cards){
+    starts.push(count);
+    const scores=range=>range.map(h=>h.includes(c)?-1:P.evaluate(board.concat(h,c)));
+    const sa=scores(a),sb=scores(b);
+    for(const [i,j] of pairs){
+      if(sa[i]<0||sb[j]<0)continue;
+      ia[count]=i;ib[count]=j;rank[count++]=1+Math.sign(sa[i]-sb[j]);
+    }
+  }
+  starts.push(count);
+  if(count!==total)throw Error('Нарушено число исходов.');
+  function node(n){
+    return {x:N(n).fill(.5),d:N(n),r0:N(n),r1:N(n),sum:N(n),weight:N(n),reach:N(n)};
+  }
+  const ta=node(A),tb=node(B);
+  const ra=[node(A*48),node(A*48)],rb=[node(B*48),node(B*48)];
+  const nodes=[ta,tb,...ra,...rb];
+  const constants=(u,cost)=>({
+    check:u.check.map(x=>x[0]-cost),
+    gain:u.check.map(x=>u.take[0]-x[0]),
+    callA:u.call.map(x=>x[0]-u.take[0]),
+    callB:u.call.map(x=>x[1]-u.take[1]),
+    checkB:u.check.map(x=>x[1]-cost),
+    gainB:u.check.map(x=>u.take[1]-x[1])
+  });
+  const v=constants(u0,0),w=constants(u1,paid);
+  // Counterfactual values exclude own reach. The player's own reach is
+  // used separately for the realization-weighted average and reported mix.
+  function walk(last){
+    for(const n of nodes)n.d.fill(0);
+    for(let c=0;c<48;c++){
+      for(let z=starts[c];z<starts[c+1];z++){
+        const i=ia[z],j=ib[z],k=rank[z],ai=c*A+i,bj=c*B+j;
+        const x=ta.x[i],y=tb.x[j];
+        const p=ra[0].x[ai],q=rb[0].x[bj],s=ra[1].x[ai],t=rb[1].x[bj];
+        const d0=v.gain[k]+q*v.callA[k],d1=w.gain[k]+t*w.callA[k];
+        const e0=v.check[k]+p*d0,e1=w.check[k]+s*d1;
+        const e1b=w.checkB[k]+s*(w.gainB[k]+t*w.callB[k]);
+        ta.d[i]+=(1-y)*turn.take[0]+y*e1-e0;
+        tb.d[j]+=x*(e1b-turn.take[1]);
+        ra[0].d[ai]+=d0;rb[0].d[bj]+=(1-x)*p*v.callB[k];
+        ra[1].d[ai]+=y*d1;rb[1].d[bj]+=x*s*w.callB[k];
+        if(last){
+          ta.reach[i]++;tb.reach[j]+=x;
+          ra[0].reach[ai]+=1-x;rb[0].reach[bj]+=(1-x)*p;
+          ra[1].reach[ai]+=x*y;rb[1].reach[bj]+=x*y*s;
+        }
+      }
+    }
+  }
+  function update(n,step,parent,complement=false){
+    for(let i=0;i<n.x.length;i++){
+      let reach=parent?parent.x[i%parent.x.length]:1;
+      if(complement)reach=1-reach;
+      const x=n.x[i],d=n.d[i];
+      n.weight[i]+=step*reach;n.sum[i]+=step*reach*x;
+      const l=n.r0[i]=Math.max(0,n.r0[i]-x*d);
+      const r=n.r1[i]=Math.max(0,n.r1[i]+(1-x)*d);
+      n.x[i]=l+r?r/(l+r):.5;
+    }
+  }
+  for(let i=1;i<=iterations;i++){
+    // Alternate the players. Average each river decision before updating
+    // its parent so the reach weight belongs to the same strategy.
+    walk(false);
+    update(ra[0],i,ta,true);update(ra[1],i,ta);
+    update(ta,i);
+    walk(false);
+    update(rb[0],i);update(rb[1],i,tb);
+    update(tb,i);
+    if(i%10===0)progress(i/iterations);
+  }
+  for(const n of nodes)for(let i=0;i<n.x.length;i++)n.x[i]=n.weight[i]?n.sum[i]/n.weight[i]:.5;
+  walk(true);
+  // Best responses first optimize river actions, then reconsider turn
+  // actions. Summing local deviations alone would underestimate this gap.
+  function gain(n,i){return Math.max(0,n.d[i])-n.x[i]*n.d[i];}
+  let gapA=0,gapB=0;
+  for(let i=0;i<A;i++){
+    let check=0,betValue=ta.d[i];
+    for(let c=0;c<48;c++){check+=gain(ra[0],c*A+i);betValue+=gain(ra[1],c*A+i);}
+    gapA+=Math.max(check,betValue)-ta.x[i]*ta.d[i];
+  }
+  for(let j=0;j<B;j++){
+    let afterCheck=0,call=tb.d[j];
+    for(let c=0;c<48;c++){afterCheck+=gain(rb[0],c*B+j);call+=gain(rb[1],c*B+j);}
+    gapB+=afterCheck+Math.max(0,call)-tb.x[j]*tb.d[j];
+  }
+  function summarize(n,hands,c=0){
+    let reach=0,action=0;
+    const rows=[];
+    for(let i=0;i<hands.length;i++){
+      const idx=c*hands.length+i,w=n.reach[idx];
+      if(w<=1e-12)continue;
+      reach+=w;action+=w*n.x[idx];
+      rows.push({hand:hands[i],freq:n.x[idx],weight:w});
+    }
+    rows.sort((l,r)=>r.freq-l.freq);
+    return {freq:reach?action/reach:null,reach,rows};
+  }
+  const routes=ra.map((n,k)=>cards.map((card,c)=>({
+    card,ip:summarize(n,a,c),oop:summarize(rb[k],b,c)
+  })));
+  return {ip:summarize(ta,a),oop:summarize(tb,b),routes,total,iterations,gapA:gapA/total,gapB:gapB/total};
+}
+if(typeof module!=='undefined')module.exports=solveTurn;
+
+// Folded to the small blind. Stacks are behind AFTER blinds and antes.
+// SB pushes an effective stack S; BB has posted 0.5 BB more and owes S-0.5.
+function pushChart(g,P,progress=()=>{}){
+  const {pot,mtt,prizes,stacks,keys,samples=6000}=g;
+  if(!(pot>=1.5&&pot<=1e6))throw Error('В банке должно быть не менее 1,5 BB.');
+  if(!stacks.slice(0,2).every(x=>x>0&&x<=1e6)||stacks[0]<=.5)throw Error('Проверьте стеки за спиной. У малого блайнда должно остаться больше 0,5 BB.');
+  const risk=Math.min(stacks[0],stacks[1]+.5);
+  const config={...g,bet:risk,pot:pot-.5,stacks:stacks.map((x,i)=>i===1?x+.5:x)};
+  const u=P.payoffs(config);
+  const uncontested=mtt?P.icm([stacks[0]+pot,...stacks.slice(1)],prizes)[0]-u.fold[0]:pot;
+  const rows=P.matrix.map((key,i)=>{
+    const hero=[P.card(key[0]+'s'),P.card(key[1]+(key.endsWith('s')?'s':'h'))];
+    const count=P.combos(keys,hero).length;
+    const call=count/1225;
+    const r=count?P.analyze({hero,board:[],keys},samples):null;
+    const called=r?P.decision(config,r):null;
+    const ev=(1-call)*uncontested+call*(called?.ev||0);
+    const margin=(called?.margin||0)*call;
+    const needFold=called?.ev<0?-called.ev/(uncontested-called.ev):0;
+    if(i%10===0)progress((i+1)/169);
+    return {key,hero,call,eq:r?.eq??null,netCall:called?.ev??null,ev,margin,needFold};
+  });
+  return {risk,owed:risk-.5,uncontested,rows,samples};
+}
+if(typeof module!=='undefined')module.exports=pushChart;
+
+const turnGame={board:P.parse('Qh9s4h2c'),pot:12,bet:6,riverBet:9,mtt:false,stacks:[20,32,8],prizes:[500,300,200],
+  ip:P.presets[0].keys,oop:P.presets[1].keys,iterations:200};
+const pushGame={board:[],pot:1.5,mtt:true,stacks:[9.5,16,6],prizes:[500,300,200],keys:P.presets[2].keys,samples:6000};
+const calcResults={turn:null,push:null};
+let calcTask=null,route=0,riverCard=-1,turnSide=0,viewStreet=0,pushHand='A5s';
+const labTabs=()=>`<div class="labTabs">${[['solver','Ривер'],['turn','Тёрн и ривер'],['push','Пуш или фолд']].map(([id,title])=>`<a href="#${id}" class="${id===page?'active':''}">${title}</a>`).join('')}</div>`;
+function lab(){
+  const g=active(),isTurn=page==='turn';
+  const controls=isTurn?`<p>Игра один на один. Соперник начинает каждую улицу с чека. Вы можете чекнуть или поставить, он отвечает коллом или фолдом.</p>
+    <div class="between board"><h3>Борд на тёрне</h3>${btn('Случайный','random','shuffle','flat')}</div>
+    ${cardRow(g.board,4,'board')}
+    <div class="money">${['ip','oop'].map((k,i)=>`<div><h3>${i?'Соперник · OOP':'Вы · IP'}</h3>${btn(rangeName(g[k]),'range:'+k,'grid','full')}</div>`).join('')}</div>
+    <div class="triple">${field('Банк','pot',g.pot)}${field('Тёрн','bet',g.bet)}${field('Ривер','riverBet',g.riverBet)}</div>
+    <p>Один размер ставки на каждой улице. Для игры нужны стеки, покрывающие обе ставки. Максимум 25 000 пар рук.</p>`:
+    `<p>Все до вас сбросили карты. Вы на малом блайнде (SB), за вами один игрок на большом (BB). Введите остатки стеков после блайндов и анте.</p>
+    <h3>С чем BB ответит на пуш?</h3>${btn(rangeName(g.keys),'range:keys','grid','full')}
+    <div class="money">${field('Банк с блайндами','pot',g.pot)}<div><h3>Диапазон колла</h3><b>${pct(P.combos(g.keys).length/1326)} до блокеров</b></div></div>
+    ${g.mtt?'':`<div class="money">${field('Остаток SB','s0',g.stacks[0])}${field('Остаток BB','s1',g.stacks[1])}</div>`}`;
+  const name=isTurn?'iterations':'samples';
+  main.innerHTML=top(isTurn?'Тёрн и ривер':'Пуш или фолд',labTabs())+`<div class="layout lab">
+    <section><div class="between">${heading(isTurn?'Две улицы':'Префлоп · SB против BB','cards')}${modeBar(g)}</div>
+    ${controls}${tableRules(g)}
+    <div class="between actions"><label>${isTurn?'Итерации':'Симуляций на группу'}<select name="${name}">${(isTurn?[50,200,500]:[2000,6000,30000]).map(n=>`<option ${n===g[name]?'selected':''}>${n}</option>`).join('')}</select></label>
+      ${btn('Рассчитать','compute','play','primary')}</div>
+    </section><section id="labResult"></section></div><section id="labDetail" hidden></section>`;
+  labReport();
+}
+function cancelCalculation(){
+  calcTask?.terminate();calcTask=null;
+}
+function invalidateLab(){
+  cancelCalculation();
+  calcResults[page]=null;
+  if($('#labResult'))labReport();
+}
+function compute(){
+  invalidateLab();
+  const source=`const p=(${mathFactory.toString()})(); const run=(${(page==='turn'?solveTurn:pushChart).toString()});
+    onmessage=e=>{try{postMessage({result:run(e.data,p,progress=>postMessage({progress}))})}catch(error){postMessage({error:error.message})}}`;
+  const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
+  const worker=calcTask=new Worker(url);
+  URL.revokeObjectURL(url);
+  worker.onmessage=({data})=>{
+    if(calcTask!==worker)return;
+    if(data.progress){$('#labProgress').textContent=pct(data.progress,0);return;}
+    cancelCalculation();calcResults[page]=data.result||null;
+    route=0;viewStreet=0;riverCard=-1;turnSide=0;
+    labReport(data.error);
+  };
+  worker.onerror=()=>{cancelCalculation();labReport('Не удалось запустить расчёт.');};
+  worker.postMessage(active());labReport();
+}
+function labReport(error=''){
+  const r=calcResults[page],isTurn=page==='turn';
+  if(!$('#labResult'))return;
+  $('#labDetail').hidden=true;
+  if(!r){
+    $('#labResult').innerHTML=`<div class="emptyState">${icon(isTurn?'solver':'grid',55)}<h2>${calcTask?'Расчёт <span id="labProgress">0%</span>':error?'Проверьте сценарий':isTurn?'Как изменится игра на ривере?':'Карта 169 стартовых рук'}</h2><p>${escaped(error)||(isTurn?'Алгоритм CFR+ перебирает все совместимые руки и карты ривера. Посмотрите, как первая ставка меняет обе стратегии.':'Модель сравнит пуш с фолдом против заданного диапазона колла. Другие размеры рейза и лимп не рассматриваются.')}</p>${calcTask?btn('Остановить','cancelLab'):''}</div>`;
+    return;
+  }
+  if(!isTurn){pushReport(r);return;}
+  const show=r.routes[route];
+  if(riverCard<0||!show.some(l=>l.card===riverCard&&l.ip.reach))riverCard=show.find(l=>l.ip.reach)?.card??-1;
+  const line=show.find(l=>l.card===riverCard);
+  const bar=(title,x,y)=>`<h3>${title}</h3><div class="split"><i style="width:${(x||0)*100}%"></i></div><div class="between"><b class="good">Ставка ${pct(x)}</b><span>Колл в ответ ${pct(y)}</span></div>`;
+  $('#labResult').innerHTML=heading('Стратегия на двух улицах','solver')+`<p>${num(r.total,0)} исходов · ${r.iterations} итераций</p>
+    ${bar('Тёрн · '+turnGame.bet+' BB',r.ip.freq,r.oop.freq)}
+    <div class="mtt"><h3>Как сыграли тёрн?</h3>${segments(['Чек — чек','Ставка — колл'],route,'route')}
+    <h3>Карта ривера</h3><div class="riverDeck">${[0,1,2,3].flatMap(s=>Array.from({length:13},(_,i)=>{
+      const c=48-i*4+s,l=show.find(z=>z.card===c);
+      return `<button data-act="runout:${c}" class="${c===riverCard?'selected':''}" ${l?.ip.reach?'':'disabled'}>${short(c)}</button>`;
+    })).join('')}</div>
+    ${line?bar('Ривер · '+turnGame.riverBet+' BB',line.ip.freq,line.oop.freq):'<p>Эта ветка недоступна.</p>'}</div>
+    <div class="call neutral"><div><b>Ошибка равновесия ${num(r.gapA+r.gapB,4)}${unit(turnGame)}</b><p>Возможное улучшение стратегии по двум улицам вместе. ${turnGame.mtt||turnGame.rake?'При ICM или рейке сходимость не гарантирована.':'Увеличьте число итераций для уточнения.'}</p></div></div>`;
+  const node=viewStreet?line:r,seat=node?.[turnSide?'oop':'ip'];
+  $('#labDetail').hidden=false;
+  $('#labDetail').innerHTML=`<div class="between">${heading('Частоты комбинаций','grid')}${segments(['Тёрн','Ривер'],viewStreet,'streetView')}${segments(['Вы','Соперник'],turnSide,'turnSide')}</div>
+    <p>${turnSide?'Колл против ставки':'Ставка после чека'} на ${viewStreet?'ривере '+(line?short(line.card):''):'тёрне'}. Показаны комбинации, которые могут дойти до этого решения.</p>
+    <div class="comboList">${seat?.rows.map(row=>`<div>${handText(row.hand)}<b>${pct(row.freq)}</b></div>`).join('')||'Нет доступных рук'}</div>`;
+}
+function pushReport(r){
+  const x=r.rows.find(y=>y.key===pushHand),g=pushGame,suffix=unit(g);
+  const positive=r.rows.filter(y=>y.ev>y.margin).map(y=>y.key);
+  const unclear=r.rows.filter(y=>Math.abs(y.ev)<=y.margin).length;
+  $('#labResult').innerHTML=heading('EV пуша против фолда','grid')+`<p>Риск сверх малого блайнда ${num(r.risk,2)} BB. Сопернику нужно добавить ${num(r.owed,2)} BB.</p>
+    <div class="matrix pushMap">${r.rows.map(y=>`<button data-act="inspect:${y.key}" title="${signed(y.ev)}${suffix}" class="${Math.abs(y.ev)<=y.margin?'unsure':y.ev>0?'on':'off'} ${y===x?'selected':''}">${y.key}</button>`).join('')}</div>
+    <div class="between pushLegend"><span class="good">Пуш · ${positive.length}</span><span>Пограничные · ${unclear}</span><span class="bad">Фолд · ${169-positive.length-unclear}</span></div>
+    <div class="between"><h2>${handText(x.hero)} ${x.key}</h2><strong class="${valueClass(x.ev)}">${signed(x.ev)}${suffix}</strong></div>
+    <p><b>${Math.abs(x.ev)<=x.margin?'Пограничная рука':x.ev>0?'Пуш':'Фолд'}</b> · Фолд BB ${pct(1-x.call)} · Эквити при колле ${pct(x.eq)}<br>Минимальная частота фолда BB ${pct(x.needFold)}<br>EV при колле ${x.netCall===null?'—':signed(x.netCall)+suffix} · При фолде BB ${signed(r.uncontested)}${suffix}</p>
+    <p>${num(r.samples,0)} симуляций на группу. Примерная погрешность для ${x.key} ±${num(x.margin,3)}${suffix} при 95% доверии. Граница означает, что интервал включает ноль. Выбранный диапазон BB считается фиксированным.</p>
+    ${positive.length?btn('Сохранить плюсовые руки','keepPush','save'):''}`;
+}
+function labAction(key,v){
+  switch(key){
+    case 'compute':compute();return;
+    case 'cancelLab':invalidateLab();return;
+    case 'route':route=+v;viewStreet=1;break;
+    case 'streetView':viewStreet=+v;break;
+    case 'turnSide':turnSide=+v;break;
+    case 'runout':riverCard=+v;viewStreet=1;break;
+    case 'inspect':pushHand=v;break;
+    case 'keepPush':{
+      const keys=calcResults.push.rows.filter(x=>x.ev>x.margin).map(x=>x.key);
+      addRange(keys,'SB','Пуш · '+(pushGame.mtt?'ICM':'Кэш')+' · риск '+num(calcResults.push.risk,2)+' BB');return;
+    }
+  }
+  labReport();
+}
+
+let ranges=[],rangeQuiz=null;
+try{ranges=JSON.parse(localStorage.getItem('riverlab-ranges')||'[]');}catch{}
+const positions=[...Records.positionNames,'IP','OOP'];
+const rangeLabel=item=>escaped(item.name||item.pos+' · '+item.title);
+function storeRanges(list){
+  try{
+    const old=[...P.presets,...ranges][auditRange];
+    localStorage.setItem('riverlab-ranges',JSON.stringify(list));
+    ranges=list;
+    if(old?.id){
+      const next=ranges.findIndex(x=>x.id===old.id);
+      auditRange=next<0?2:P.presets.length+next;
+    }
+    return true;
+  }
+  catch{notify('Не хватило места для библиотеки.');return false;}
+}
+function addRange(keys,pos,title,id=''){
+  if(!keys.length||!positions.includes(pos)||!title.trim()){notify('Выберите руки, позицию и название.');return;}
+  const item={id:id||String(Date.now()),pos,title:title.trim().slice(0,44),keys:[...keys]};
+  if(!storeRanges([item,...ranges.filter(x=>x.id!==item.id)]))return;
+  if(modal.open){
+    if(draft.key==='library'){rangeQuiz=null;modal.close();library();}
+    else{loadOptions();$('#rangeSelect').value=item.id;$('#rangeFeedback').textContent='Сохранено';}
+  }else notify('Сохранено в разделе «Тренажёр → Диапазоны»');
+}
+const trainingTabs=()=>`<div class="labTabs"><a class="${page==='trainer'?'active':''}" href="#trainer">Колл или фолд</a><a href="#library" class="${page==='library'?'active':''}">Диапазоны</a></div>`;
+function rangeControls(){
+  const item=ranges.find(x=>x.id===draft.edit);
+  return `<details class="rangeSave" ${draft.key==='library'?'open':''}><summary>Мои диапазоны</summary>
+    <div class="row"><select id="rangeSelect" aria-label="Сохранённый диапазон"></select>${btn('Загрузить','loadRange','','chip')}</div>
+    <div class="row"><select id="rangePos" aria-label="Позиция">${bookOptions(positions,item?.pos||'BTN')}</select>
+    <input type="text" id="rangeTitle" placeholder="Название диапазона" maxlength="44" value="${escaped(item?.title||'')}">
+    ${btn(item?'Обновить':'Сохранить','keepRange','save','chip')}</div><span id="rangeFeedback"></span></details>`;
+}
+function loadOptions(){
+  $('#rangeSelect').innerHTML=ranges.length?ranges.map(r=>`<option value="${r.id}">${r.pos} · ${escaped(r.title)}</option>`).join(''):'<option>Пока нет сохранений</option>';
+  $('[data-act=loadRange]').disabled=!ranges.length;
+}
+function library(){
+  main.innerHTML=top('Мои диапазоны',trainingTabs())+`<section>
+    <div class="between">${heading('Префлоп по позициям','grid')}${btn('Новый диапазон','editRange','plus','primary')}</div>
+    <p>Сохраните список стартовых рук для конкретной позиции и ситуации. В упражнении определите, входит ли показанная рука в этот список. Любой набор можно загрузить в анализатор и солвер.</p>
+    ${ranges.map(x=>`<div class="between libraryItem"><div><b>${x.pos} · ${escaped(x.title)}</b><p>${x.keys.length} групп · ${pct(P.combos(x.keys).length/1326)} комбинаций</p></div>
+      <div class="row">${btn('Тренировка','trainRange:'+x.id,'trainer')+btn('Изменить','editRange:'+x.id,'','flat')}<button data-act="deleteRange:${x.id}" class="flat" aria-label="Удалить">${icon('trash')}</button></div></div>`).join('')}
+    ${ranges.length?'':`<div class="emptyState">${icon('grid',46)}<h2>Библиотека пока пуста</h2><p>Для знакомства добавьте демонстрационный диапазон или создайте свой.</p>${btn('Добавить учебный пример','demoRange','plus')}</div>`}
+    </section><section id="rangeQuiz" hidden></section>`;
+  if(rangeQuiz)renderRangeQuiz();
+}
+function nextRangeCard(){
+  const q=rangeQuiz;
+  const target=Math.random()<.5;
+  const keys=P.matrix.filter(k=>q.item.keys.includes(k)===target&&!q.used.includes(k));
+  const pool=keys.length?keys:P.matrix.filter(k=>!q.used.includes(k));
+  q.answer=null;
+  q.key=pool[Math.floor(Math.random()*pool.length)];
+  const combos=P.combos([q.key]);
+  q.hero=combos[Math.floor(Math.random()*combos.length)];
+}
+function renderRangeQuiz(){
+  const q=rangeQuiz,yes=q.item.keys.includes(q.key),done=q.answer!==null;
+  $('#rangeQuiz').hidden=false;
+  $('#rangeQuiz').innerHTML=`<div class="between">${heading(q.item.pos+' · '+escaped(q.item.title),'trainer')}${btn('Завершить','finishRange','','flat')}</div>
+    <div class="layout"><div><h3>Верно ${q.correct} из ${q.used.length} · серия из 10 рук</h3>${cardRow(q.hero,2)}
+    <p>Входит ли эта рука в ваш диапазон?</p>
+    <div class="row">${done?btn(q.used.length===10?'Новая серия':'Дальше','nextRange','next','primary'):btn('Нет','rangeAnswer:0')+btn('Да','rangeAnswer:1','','primary')}</div>
+    ${done?`<p><b>${yes===q.answer?'Верно':'Ошибка'}.</b> ${q.key} ${yes?'входит':'не входит'} в набор.</p>`:''}</div>
+    ${done?`<div class="matrix answerMap">${P.matrix.map(k=>`<button disabled class="${q.item.keys.includes(k)?'on':''} ${k===q.key?'selected':''}">${k}</button>`).join('')}</div>`:''}</div>`;
+}
+function rangeAction(key,v){
+  const item=ranges.find(x=>x.id===v);
+  switch(key){
+    case 'demoRange':addRange(P.presets[1].keys,'UTG','Учебный пример');library();break;
+    case 'loadRange':{
+      const chosen=ranges.find(x=>x.id===$('#rangeSelect').value);
+      if(chosen){draft.keys=new Set(chosen.keys);refreshRange();$('#rangeFeedback').textContent='Загружено';}
+      break;
+    }
+    case 'editRange':rangeEditor('library',item);break;
+    case 'keepRange':
+      if(!draft.keys.size||!$('#rangeTitle').value.trim()){$('#rangeFeedback').textContent='Выберите руки и введите название.';break;}
+      addRange([...draft.keys],$('#rangePos').value,$('#rangeTitle').value,draft.edit);break;
+    case 'deleteRange':showDialog('Удалить диапазон?',`<p>${escaped(item.title)}</p>${btn('Удалить','confirmRange:'+v,'trash')}`);break;
+    case 'confirmRange':storeRanges(ranges.filter(x=>x.id!==v));rangeQuiz=null;modal.close();library();break;
+    case 'trainRange':
+      rangeQuiz={item,used:[],correct:0};
+      nextRangeCard();renderRangeQuiz();$('#rangeQuiz').scrollIntoView();break;
+    case 'rangeAnswer':
+      if(rangeQuiz.answer!==null)return;
+      rangeQuiz.answer=!!+v;rangeQuiz.used.push(rangeQuiz.key);
+      if(rangeQuiz.answer===rangeQuiz.item.keys.includes(rangeQuiz.key))rangeQuiz.correct++;
+      renderRangeQuiz();break;
+    case 'nextRange':
+      if(rangeQuiz.used.length===10){rangeQuiz.used=[];rangeQuiz.correct=0;}
+      nextRangeCard();renderRangeQuiz();break;
+    case 'finishRange':rangeQuiz=null;library();break;
+  }
+}
+
+let depthFilter=0,opponent='',profilePage=0,auditJob=null,auditRows=[],auditRange=2;
+const opponentName=id=>'Игрок '+String(id).slice(0,8).toUpperCase();
+function aliasSalt(){
+  try{
+    let salt=localStorage.getItem('riverlab-local-id');
+    if(!salt){salt=Array.from(crypto.getRandomValues(new Uint32Array(4))).join('.');localStorage.setItem('riverlab-local-id',salt);}
+    return salt;
+  }catch{return null;}
+}
+function depthMatches(h){
+  if(!depthFilter)return true;
+  if(h.depth==null)return false;
+  return [true,h.depth<15,h.depth>=15&&h.depth<40,h.depth>=40&&h.depth<80,h.depth>=80][depthFilter];
+}
+function reviewFilters(){
+  return `<div class="between depth"><label>Ваш стек до блайндов <select name="depthFilter">${['Любой','< 15 BB','15–40 BB','40–80 BB','80+ BB'].map((v,i)=>`<option value="${i}" ${i===depthFilter?'selected':''}>${escaped(v)}</option>`).join('')}</select></label>
+    ${opponent?btn(opponentName(opponent)+' ×','opponent','','chip on'):''}${btn('Сбросить фильтры','resetFilters','undo','flat')}</div>`;
+}
+function profilePanel(data){
+  const profiles=Records.profiles(data),me=profiles.find(x=>x.id==='me');
+  if(!me)return '';
+  const rivals=profiles.filter(x=>x!==me);
+  const score=s=>`<b>${pct(s.value)}</b> <span>${s.yes}/${s.n}</span>`;
+  const titles=['Контбет флопа','Фолд на контбет','Агрессия','До вскрытия'];
+  const rows=rivals.slice(profilePage*10,profilePage*10+10);
+  return `<section id="profiles">
+    <div class="between">${heading('После флопа','bars')}${btn('Как читать','profileHelp','help','flat')}</div>
+    <div class="postStats">${['cbet','foldCbet','af','wtsd'].map((k,i)=>`<div>${titles[i]}${score(me[k])}</div>`).join('')}</div>
+    <details ${opponent||profilePage?'open':''}><summary>Профили соперников · ${rivals.length}</summary>
+    <p>Нажмите на псевдоним, чтобы оставить только раздачи с этим игроком за столом. Доли показаны вместе с числом наблюдений.</p>
+    ${rows.length?`<div class="overflow"><table><thead><tr><th>Соперник</th><th>Рук</th><th>VPIP</th><th>PFR</th><th>3-бет</th><th>Контбет</th><th>Фолд на контбет</th><th>Агрессия</th></tr></thead>
+    <tbody>${rows.map(x=>`<tr><td>${btn(opponentName(x.id),'opponent:'+x.id,'','flat')}</td><td>${x.n}</td>${['vpip','pfr','three','cbet','foldCbet','af'].map(k=>`<td>${score(x[k])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+    <div class="row">${profilePage?btn('Назад','profilePage:'+(profilePage-1)):''}${(profilePage+1)*10<rivals.length?btn('Далее','profilePage:'+(profilePage+1)):''}</div>`:'<p>Повторите импорт исходных файлов с включёнными профилями.</p>'}</details></section>`;
+}
+function profileHelp(){
+  showDialog('После флопа',`<p>Контбет — ставка последнего агрессора префлопа, когда до него на флопе ещё не ставили. Фолд на контбет учитывается при ответе на такую ставку до первого рейза.</p>
+  <p>Агрессия — доля ставок и рейзов среди всех действий после флопа, включая чеки, коллы и фолды. «До вскрытия» показывает долю вскрытий среди ваших выходов на флоп.</p>
+  <p>Под каждым процентом указаны число событий и число возможностей. При нуле возможностей показан прочерк. Малые выборки и фильтры по действиям сильно влияют на эти оценки.</p>
+  <p>Псевдонимы постоянны внутри этого браузера для одного и того же ника PokerStars. Они обозначают присутствие за столом, в том числе когда игрок сразу сделал фолд. Сырые ники не записываются.</p>`);
+}
+function auditPanel(hands){
+  const count=hands.filter(h=>h.spot).length;
+  if(!count)return '';
+  return `<section id="audit"><div class="between">${heading('Проверка решений','analysis')}<small>До ${Math.min(100,count)} последних рук</small></div>
+    <p>Сравните ваши коллы и фолды после флопа с одной моделью диапазона. Расчёт в BB без будущих ставок, рейка и ICM. Упущенное EV зависит от выбранного диапазона.</p>
+    <div class="between"><label>Диапазон соперника <select name="auditRange">${[...P.presets,...ranges].map((r,i)=>`<option value="${i}" ${i===auditRange?'selected':''}>${rangeLabel(r)}</option>`).join('')}</select></label>${btn('Проверить решения','auditStart','play','primary')}</div>
+    <div id="auditReport"></div></section>`;
+}
+function evaluateSpots(hands,keys,P,progress=()=>{}){
+  const rows=[];
+  for(const h of hands){
+    const {board,pot,bet,call}=h.spot;
+    const g={hero:h.hero,board,pot,bet,keys};
+    try{
+      const result=P.analyze(g),d=P.decision(g,result);
+      rows.push({id:h.id,pos:h.pos,ev:d.ev,loss:Math.max(0,d.ev)-(call?d.ev:0)});
+    }catch{rows.push({id:h.id,unavailable:true});}
+    progress(rows.length/hands.length);
+  }
+  return rows;
+}
+function cancelAudit(){
+  auditJob?.terminate();auditJob=null;
+  auditRows=[];
+}
+function runAudit(){
+  cancelAudit();
+  const hands=availableDrills().slice(-100);
+  const group=[...P.presets,...ranges][auditRange]||P.presets[2];
+  const source=`const p=(${mathFactory.toString()})();const evaluate=(${evaluateSpots.toString()});onmessage=e=>postMessage({rows:evaluate(e.data.hands,e.data.keys,p,v=>postMessage({progress:v}))})`;
+  const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
+  const worker=auditJob=new Worker(url);URL.revokeObjectURL(url);
+  const box=$('#auditReport');
+  box.innerHTML=`<p>Проверяю <b id="auditProgress"></b> ${btn('Остановить','auditStop','','flat')}</p>`;
+  worker.onmessage=({data})=>{
+    if(worker!==auditJob||!box.isConnected)return;
+    if(data.progress){$('#auditProgress').textContent=pct(data.progress,0);return;}
+    cancelAudit();
+    const ids=new Map(hands.map(h=>[h.id,h]));
+    auditRows=data.rows.filter(x=>!x.unavailable).sort((a,b)=>b.loss-a.loss).map(x=>({...x,h:ids.get(x.id)}));
+    const missed=auditRows.filter(x=>x.loss>1e-8);
+    const total=missed.reduce((s,x)=>s+x.loss,0);
+    box.innerHTML=`<div class="postStats"><div>Проверено<b>${auditRows.length}</b></div><div>Расхождения<b>${missed.length}</b></div><div>Упущено<b>${num(total,2)} BB</b></div><div>Пропущено<b>${hands.length-auditRows.length}</b></div></div>
+      ${missed.length?btn('Повторить расхождения','drillMissed','trainer'):''}
+      <p>Упущенное EV по позициям · ${statPositions.map(pos=>{
+        const subset=auditRows.filter(x=>x.pos===pos);
+        return subset.length?pos+' '+num(subset.reduce((s,x)=>s+x.loss,0),2)+' BB ('+subset.length+')':'';
+      }).filter(Boolean).join(' · ')||'—'}</p>
+      ${auditRows.slice(0,10).map(({h,loss,ev})=>`<div class="between auditLine"><span>${handText(h.hero)} · ${h.pos} · ${street(h.spot.board.length)} · ${h.spot.call?'Колл':'Фолд'}</span>
+        <span>EV колла ${signed(ev)} BB · Упущено ${num(loss,2)} BB</span>${btn('Разобрать','auditOpen:'+h.id,'','chip')}</div>`).join('')}`;
+  };
+  worker.onerror=()=>{cancelAudit();box.textContent='Не удалось рассчитать выборку.';};
+  worker.postMessage({hands,keys:group.keys});
 }
 
 const modes={analysis:'Анализ',trainer:'Тренажёр',solver:'Солвер',stats:'Статистика',bank:'Банкролл',history:'История'};
@@ -1855,15 +2486,17 @@ let game=defaults(), river={...structuredClone(base),board:P.parse('Qh9s4h2c8d')
 let page, result, choice, graph=0, draft, job, solved, side=0, query='',historyMode=0,threshold=0;
 let quiz, quizMode=0,answer,score=[0,0],saved=[];
 try {saved=JSON.parse(localStorage.getItem('riverlab-v1')||'[]');}catch{}
-const active=()=>page==='solver'?river:game;
+const active=()=>page==='turn'?turnGame:page==='push'?pushGame:page==='solver'?river:game;
 const modeBar=g=>segments(['Кэш','Турнир'],+g.mtt,'mode');
 const saveButton=()=>btn('Сохранить','save','save','primary');
 function render(){
-  page=Object.hasOwn(modes,location.hash.slice(1))?location.hash.slice(1):'analysis';
+  const routeName=location.hash.slice(1);
+  page=Object.hasOwn(modes,routeName)||['turn','push','library'].includes(routeName)?routeName:'analysis';
+  const tab=['turn','push'].includes(page)?'solver':page==='library'?'trainer':page;
   if(page!=='analysis')review=null;
   if(page!=='trainer')drill=null;
-  $('nav').innerHTML=Object.entries(modes).map(([k,v])=>`<a href="#${k}" class="${k===page?'current':''}">${icon(k)}${v}</a>`).join('');
-  ({analysis,trainer,solver,stats,bank,history:historyView})[page]();
+  $('nav').innerHTML=Object.entries(modes).map(([k,v])=>`<a href="#${k}" class="${k===tab?'current':''}">${icon(k)}${v}</a>`).join('');
+  ({analysis,trainer,solver,stats,bank,turn:lab,push:lab,library,history:historyView})[page]();
 }
 function analysis(){
   const g=game;
@@ -1945,14 +2578,14 @@ function chart(){
     }).join('')}</div>`).join('')}</div>`;
 }
 function pick(key,index){
-  const g=active(),max=key==='board'?5:2,source=g[key]||[];
+  const g=active(),max=key==='board'?(page==='turn'?4:5):2,source=g[key]||[];
   const dead=['hero','board','exact'].filter(k=>k!==key).flatMap(k=>g[k]||[]);
   draft={key,cards:[...source],index:Math.min(index,source.length),dead,max};
   showDeck();
 }
 function showDeck(){
   const {cards,key,dead,max,index}=draft;
-  const valid=key==='board'?(page==='solver'?cards.length===5:[0,3,4,5].includes(cards.length)):cards.length===2;
+  const valid=key==='board'?(page==='solver'||page==='turn'?cards.length===max:[0,3,4,5].includes(cards.length)):cards.length===2;
   showDialog(({hero:'Ваша рука',board:'Карты борда',exact:'Карты соперника'})[key],`
     <div class="selector">${cardRow(cards,max,'slot')}</div>
     <div class="deck">${[0,1,2,3].map(s=>[...P.ranks].reverse().map((_,i)=>{
@@ -1963,28 +2596,28 @@ function showDeck(){
   modal.querySelectorAll('.card')[index]?.classList.add('focus');
   modal.querySelector('[data-act="applyCards"]').disabled=!valid;
 }
-function rangeEditor(key){
+function rangeEditor(key,item){
   const g=active();
-  draft={key,keys:new Set(g[key]),dead:g.board.concat(g.hero||[])};
-  showDialog('Диапазон '+({keys:'соперника',ip:'в позиции',oop:'без позиции'})[key],`
+  draft={key,keys:new Set(key==='library'?item?.keys||[]:g[key]),edit:item?.id,dead:key==='library'?[]:g.board.concat(g.hero||[])};
+  showDialog('Диапазон '+({library:'по позиции',keys:'соперника',ip:'в позиции',oop:'без позиции'})[key],`
     <p>Выберите группы рук. Выше диагонали — одномастные (s), ниже — разномастные (o). На диагонали пары.</p>
-    <div class="row presets">${P.presets.map((p,i)=>btn(p.name,'preset:'+i)).join('')}${btn('Очистить','preset:4')}</div>
+    ${rangeControls()}<div class="row presets">${P.presets.map((p,i)=>btn(p.name,'preset:'+i)).join('')}${btn('Очистить','preset:4')}</div>
     <div class="matrix">${P.matrix.map(k=>btn(k,'toggle:'+k)).join('')}</div>
-    <div class="between actions"><span id="combos"></span>${btn('Применить','applyRange','check','primary')}</div>`,'wide');
-  refreshRange();
+    <div class="between actions"><span id="combos"></span>${key==='library'?btn('Закрыть','close'):btn('Применить','applyRange','check','primary')}</div>`,'wide');
+  loadOptions();refreshRange();
 }
 function refreshRange(){
   const {keys,dead}=draft;
   const count=P.combos(keys,dead).length,n=52-dead.length;
   $('#combos').textContent=num(count,0)+' из '+num(n*(n-1)/2,0)+' · '+pct(count*2/n/(n-1));
   modal.querySelectorAll('.matrix button').forEach(el=>el.classList.toggle('on',keys.has(el.textContent)));
-  modal.querySelector('[data-act="applyRange"]').disabled=!count;
+  const apply=modal.querySelector('[data-act="applyRange"]');if(apply)apply.disabled=!count;
 }
 function solver(){
   const g=river;
-  main.innerHTML=top('Солвер ривера',btn('Как работает','help:solver','help'))+`<div class="layout solver"><section>
+  main.innerHTML=top('Солвер ривера',labTabs())+`<div class="layout solver"><section>
     <div class="between">${heading('Сценарий','cards')}${modeBar(g)}</div>
-    <p>Соперник сыграл чек. Вы можете сделать чек или поставить. В ответ возможны колл и фолд.</p>
+    <p>${info('solver','Как работает солвер')} Соперник сыграл чек. Вы можете сделать чек или поставить. В ответ возможны колл и фолд.</p>
     <div class="between board"><h3>Борд</h3>${btn('Случайный','random','shuffle','flat')}</div>
     ${cardRow(g.board,5,'board')}
     <div class="money">${['ip','oop'].map((k,i)=>`<div><h3>${i?'Соперник · OOP':'Вы · IP'}</h3>${btn(rangeName(g[k]),'range:'+k,'grid','full')}</div>`).join('')}</div>
@@ -2090,7 +2723,7 @@ function trainer(){
   if(!quiz)newQuiz();
   const {g,r,d}=quiz;
   const done=answer!=null;
-  main.innerHTML=top('Тренажёр',segments(['Кэш','Турнир'],quizMode,'quizMode'))+`<div class="layout"><section>
+  main.innerHTML=top('Тренажёр',trainingTabs())+`<div class="layout"><section>${segments(['Кэш','Турнир'],quizMode,'quizMode')}<div style="height:16px"></div>
     <div class="between">${heading('Колл или фолд?','trainer')}<small>${street(g.board.length)}</small></div>
     <p>После колла больше нет ставок. ${g.mtt?'Цель — максимальная ожидаемая выплата.':'Цель — максимальное EV в BB.'}</p>
     <h3>Ваша рука</h3>${cardRow(g.hero,2)}
@@ -2141,6 +2774,7 @@ function downloadCsv(filename,data){
   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
 function applyChanges(){
+  if(page==='turn'||page==='push')invalidateLab();
   if(page==='solver')stop();
   render();
 }
@@ -2149,16 +2783,27 @@ function openGame(g){
 }
 function handle(action){
   const [key,v]=action.split(':'),n=Number(v),g=active();
+  if(['compute','cancelLab','route','streetView','turnSide','runout','inspect','keepPush'].includes(key)){labAction(key,v);return;}
+  if((key.endsWith('Range')&&key!=='applyRange')||key==='rangeAnswer'){rangeAction(key,v);return;}
   if(key.startsWith('book')||key==='pendingPage'){bookAction(key,v);return;}
   switch(key){
-    case 'toStats':gameType=bookType;demo=false;positionFilter='Все';onlySpots=false;listPage=0;location.hash='stats';break;
+    case 'toStats':opponent='';depthFilter=0;gameType=bookType;demo=false;positionFilter='Все';onlySpots=false;listPage=0;location.hash='stats';break;
     case 'movie':handMovie(v);break;
     case 'step':frame=Math.max(0,Math.min(replayHand.events.length-1,frame+n));showFrame();break;
     case 'gameType':case 'demo':case 'period':case 'position':case 'onlySpots':changeStats(key,v);break;
     case 'startDrills':startDrills();if(page==='trainer')trainer();break;
     case 'endDrill':drill=null;location.hash='stats';break;
     case 'respond':respond(!!n);break;
-    case 'advance':drill.index++;drill.result=null;drillView();scrollTo(0,0);break;
+    case 'advance':drill.index++;drill.started=false;drill.result=null;drillView();scrollTo(0,0);break;
+    case 'profileHelp':profileHelp();break;
+    case 'opponent':case 'resetFilters':changeStats(key,v);break;
+    case 'profilePage':profilePage=n;stats();$('#profiles').scrollIntoView();break;
+    case 'auditStart':runAudit();break;
+    case 'auditStop':cancelAudit();$('#auditReport').innerHTML='';break;
+    case 'auditOpen':replay(v,[...P.presets,...ranges][auditRange].keys);break;
+    case 'drillMissed':startDrills(auditRows.filter(x=>x.loss>1e-8).map(x=>x.h),auditRange);break;
+    case 'againDrill':startDrills(drill.hands,drill.range);trainer();break;
+    case 'retryDrill':startDrills(drill.wrong,drill.range);trainer();break;
     case 'statHelp':statHelp();break;
     case 'replay':replay(v);break;
     case 'backStats':location.hash='stats';break;
@@ -2184,7 +2829,8 @@ function handle(action){
     case 'random':{
       review=null;
       const a=deal(7);
-      if(page==='solver')river.board=a.slice(2);
+      if(page==='turn')turnGame.board=a.slice(2,6);
+      else if(page==='solver')river.board=a.slice(2);
       else {game.hero=a.slice(0,2);game.board=a.slice(2,2+game.board.length);game.exact=null;}
       applyChanges();break;
     }
@@ -2250,6 +2896,8 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('input',e=>{
   const {name,value}=e.target,g=active();
+  if(name==='depthFilter'){depthFilter=+value;changeStats('depth');return;}
+  if(name==='auditRange'){auditRange=+value;cancelAudit();$('#auditReport').innerHTML='';return;}
   if(name==='currency'||name==='bookRoom'){
     if(name==='currency')currency=value;else bookRoom=value;
     bookPage=0;bank();return;
@@ -2259,12 +2907,12 @@ document.addEventListener('input',e=>{
   if(name==='search'){rankFilter='';query=value;freqRows();return;}
   if(name==='threshold'){threshold=+value;historyStats();return;}
   if(name==='players'){resizeField(g,+value);review=null;applyChanges();return;}
-  if(['bet','pot','iterations','rake','cap'].includes(name))g[name]=+value;
+  if(['bet','pot','iterations','rake','cap','riverBet','samples'].includes(name))g[name]=+value;
   else if(/^b[01]$/.test(name))g.extraBets[+name[1]]=+value;
   else if(/^[sp][0-9]$/.test(name))g[name[0]==='s'?'stacks':'prizes'][+name[1]]=+value;
   else return;
   review=null;$('.replay')?.remove();
-  if(page==='solver'){stop();strategy();}else refresh();
+  if(page==='solver'){stop();strategy();}else if(page==='turn'||page==='push')invalidateLab();else refresh();
 });
 function hint(e){
   const el=e.target.closest('.stick');
@@ -2275,7 +2923,7 @@ function hint(e){
 }
 document.addEventListener('mouseover',hint);
 document.addEventListener('focusin',hint);
-window.addEventListener('hashchange',()=>{modal.close();render();scrollTo(0,0);});
+window.addEventListener('hashchange',()=>{modal.close();cancelCalculation();cancelAudit();render();scrollTo(0,0);});
 render();
 
 // Fixed cases let a learner change one assumption at a time.
