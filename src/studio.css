@@ -181,3 +181,19 @@
  .preButtons button,.preMode .segments button{font-size:12px}
  .preHead .segments button{padding:6px 10px}
 }
+
+.matrix.pushMap button:disabled{background:#282d36;color:#828b9a;opacity:1;cursor:default}
+.openerRow{margin-top:14px}
+.sizeReport{margin-top:20px;border-top:1px solid var(--line);padding-top:6px}
+.sizeReport td,.sizeReport th{font-size:14px;padding:6px 8px}
+.sizeReport th:first-child,.sizeReport td:first-child{text-align:left}
+.sizeReport td .flat{padding:5px;color:var(--green);font-size:inherit}
+.sizeReport tr.chosen{background:#19302b}
+.sizeReport .chosen td{font-weight:700}
+.lab .money h3{margin-top:0}
+@media(max-width:600px){
+ .labTabs{flex-wrap:wrap}
+ .labTabs a{flex:1 0 auto}
+ .sizeReport td,.sizeReport th{font-size:12px;padding:6px 2px}
+ .sizeReport td .flat{padding:3px 0}
+}

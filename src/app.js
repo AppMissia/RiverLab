@@ -6,19 +6,19 @@ let game=defaults(), river={...structuredClone(base),board:P.parse('Qh9s4h2c8d')
 let page, result, choice, graph=0, draft, job, solved, side=0, query='',historyMode=0,threshold=0;
 let quiz, quizMode=0,answer,score=[0,0],saved=[];
 try {saved=JSON.parse(localStorage.getItem('riverlab-v1')||'[]');}catch{}
-const active=()=>page==='field'?fieldGame:page==='turn'?turnGame:page==='push'?pushGame:page==='solver'?river:game;
+const active=()=>page==='field'?fieldGame:page==='turn'?turnGame:page==='push'?pushGame:page==='resteal'?restealGame:page==='solver'?river:game;
 const modeBar=g=>segments(['Кэш','Турнир'],+g.mtt,'mode');
 const saveButton=()=>btn('Сохранить','save','save','primary');
 function render(){
   const routeName=location.hash.slice(1);
-  page=Object.hasOwn(modes,routeName)||['turn','push','library','flow','field','pressure','variance'].includes(routeName)?routeName:'analysis';
+  page=Object.hasOwn(modes,routeName)||['turn','resteal','push','library','flow','field','pressure','variance'].includes(routeName)?routeName:'analysis';
   if(page!=='field')stopField();
   if(page!=='flow')shots.release();
-  const tab=['flow','field','pressure','variance'].includes(page)?'analysis':['turn','push'].includes(page)?'solver':page==='library'?'trainer':page;
+  const tab=['flow','field','pressure','variance'].includes(page)?'analysis':['turn','resteal','push'].includes(page)?'solver':page==='library'?'trainer':page;
   if(page!=='analysis')review=null;
   if(page!=='trainer')drill=null;
   $('nav').innerHTML=Object.entries(modes).map(([k,v])=>`<a href="#${k}" class="${k===tab?'current':''}">${icon(k)}${v}</a>`).join('');
-  ({analysis,field:fieldView,pressure:pressureView,variance:varianceView,trainer,solver,stats,bank,flow:shots.render,turn:lab,push:lab,library,history:historyView})[page]();
+  ({analysis,field:fieldView,pressure:pressureView,variance:varianceView,trainer,solver,stats,bank,flow:shots.render,turn:lab,push:lab,resteal:lab,library,history:historyView})[page]();
 }
 function analysis(){
   const g=game;
@@ -123,7 +123,7 @@ function showDeck(){
 function rangeEditor(key,item){
   const g=active();
   draft={key,keys:new Set(key==='library'?item?.keys||[]:g[key]),edit:item?.id,dead:key==='library'?[]:page==='field'?fieldDead(key):g.board.concat(g.hero||[])};
-  showDialog('Диапазон '+(({lockKeys:'с фиксированным ответом',library:'по позиции',keys:'соперника',ip:'в позиции',oop:'без позиции'})[key]||'игрока '+(+key.slice(5)+1)),`
+  showDialog('Диапазон '+(({openKeys:'открытия '+g.opener,lockKeys:'с фиксированным ответом',library:'по позиции',keys:'соперника',ip:'в позиции',oop:'без позиции'})[key]||'игрока '+(+key.slice(5)+1)),`
     <p>Выберите группы рук. Выше диагонали — одномастные (s), ниже — разномастные (o). На диагонали пары.</p>
     ${rangeControls()}<div class="row presets">${P.presets.map((p,i)=>btn(p.name,'preset:'+i)).join('')}${btn('Очистить','preset:4')}</div>
     <div class="matrix">${P.matrix.map(k=>btn(k,'toggle:'+k)).join('')}</div>
@@ -304,7 +304,7 @@ function downloadCsv(filename,data){
 }
 function applyChanges(){
   if(page==='field')resetField();
-  if(page==='turn'||page==='push')invalidateLab();
+  if(page==='turn'||page==='push'||page==='resteal')invalidateLab();
   if(page==='solver')stop();
   render();
 }
@@ -313,7 +313,7 @@ function openGame(g){
 }
 function handle(action){
   const [key,v]=action.split(':'),n=Number(v),g=active();
-  if(page==='push'&&(['preMode','preDepth','preSeat','preCsv','preQuiz','preAnswer','preNext','preBack'].includes(key)||key==='keepPush')){preAction(key,v);return;}
+  if((page==='push'||page==='resteal')&&(['openSeat','openSize','preMode','preDepth','preSeat','preCsv','preQuiz','preAnswer','preNext','preBack'].includes(key)||key==='keepPush')){preAction(key,v);return;}
   if(studioAction(key,v))return;
   if(['compute','cancelLab','route','streetView','turnSide','runout','inspect'].includes(key)){labAction(key,v);return;}
   if((key.endsWith('Range')&&key!=='applyRange')||key==='rangeAnswer'){rangeAction(key,v);return;}
@@ -457,12 +457,12 @@ document.addEventListener('input',e=>{
   }
   if(name==='cashShare')g.cashShare=value===''?NaN:+value;
   else if(/^head[0-9]$/.test(name))g.bounties[+name[4]]=value===''?NaN:+value;
-  else if(['bet','pot','iterations','rake','cap','riverBet','samples','raiseTo','lockCall','lockRaise'].includes(name))g[name]=+value;
+  else if(['bet','pot','openTo','iterations','rake','cap','riverBet','samples','raiseTo','lockCall','lockRaise'].includes(name))g[name]=+value;
   else if(/^b[01]$/.test(name))g.extraBets[+name[1]]=+value;
   else if(/^[sp][0-9]$/.test(name))g[name[0]==='s'?'stacks':'prizes'][+name[1]]=+value;
   else return;
   review=null;$('.replay')?.remove();
-  if(page==='solver'){stop();strategy();}else if(page==='turn'||page==='push')invalidateLab();else refresh();
+  if(page==='solver'){stop();strategy();}else if(page==='turn'||page==='push'||page==='resteal')invalidateLab();else refresh();
 });
 function hint(e){
   const el=e.target.closest('.stick');
@@ -473,7 +473,7 @@ function hint(e){
 }
 document.addEventListener('mouseover',hint);
 document.addEventListener('focusin',hint);
-window.addEventListener('hashchange',()=>{modal.close();cancelCalculation();cancelAudit();render();scrollTo(0,0);});
+window.addEventListener('hashchange',()=>{modal.close();cancelCalculation();pushSeat=0;cancelAudit();render();scrollTo(0,0);});
 render();
 
 // Fixed cases let a learner change one assumption at a time.

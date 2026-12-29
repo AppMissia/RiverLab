@@ -42,6 +42,14 @@
   const rates=[...document.querySelectorAll('.preRates strong')].map(x=>x.textContent);
   if(rates[0]!=='58,3%'||rates[1]!=='36,6%')return;
   window.chrome.webview.postMessage('Two-sided preflop example passed');
+  document.querySelector('[href="#resteal"]').click();
+  while(!document.querySelector('[name=openTo]'))await wait();
+  document.querySelector('[data-act=compute]').click();
+  while(document.querySelectorAll('.sizeReport tbody tr').length!==3)await wait();
+  if(!document.querySelector('.sizeReport .chosen').innerText.includes('+0,151 BB'))return;
+  document.querySelector('[data-act="preSeat:1"]').click();
+  if(!document.querySelector('.pushMap button:disabled'))return;
+  window.chrome.webview.postMessage('BB resteal and opening sizes passed');
   while(!document.querySelector('#updateVersion')?.textContent.match(/\d+\.\d+\.\d+/))await wait();
   document.querySelector('#updateButton').click();
   if(!document.querySelector('#updateButton')||!document.querySelector('#updateVersion').closest('dialog').open)return;
