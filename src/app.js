@@ -6,19 +6,19 @@ let game=defaults(), river={...structuredClone(base),board:P.parse('Qh9s4h2c8d')
 let page, result, choice, graph=0, draft, job, solved, side=0, query='',historyMode=0,threshold=0;
 let quiz, quizMode=0,answer,score=[0,0],saved=[];
 try {saved=JSON.parse(localStorage.getItem('riverlab-v1')||'[]');}catch{}
-const active=()=>page==='field'?fieldGame:page==='turn'?turnGame:page==='push'?pushGame:page==='resteal'?restealGame:page==='solver'?river:game;
+const active=()=>page==='field'?fieldGame:page==='turn'?turnGame:page==='push'?pushGame:page==='resteal'?restealGame:page==='raises'?raiseGame:page==='solver'?river:game;
 const modeBar=g=>segments(['Кэш','Турнир'],+g.mtt,'mode');
 const saveButton=()=>btn('Сохранить','save','save','primary');
 function render(){
   const routeName=location.hash.slice(1);
-  page=Object.hasOwn(modes,routeName)||['turn','resteal','push','library','flow','field','pressure','variance'].includes(routeName)?routeName:'analysis';
+  page=Object.hasOwn(modes,routeName)||['turn','resteal','raises','push','library','flow','field','pressure','variance'].includes(routeName)?routeName:'analysis';
   if(page!=='field')stopField();
   if(page!=='flow')shots.release();
-  const tab=['flow','field','pressure','variance'].includes(page)?'analysis':['turn','resteal','push'].includes(page)?'solver':page==='library'?'trainer':page;
+  const tab=['flow','field','pressure','variance'].includes(page)?'analysis':['turn','resteal','raises','push'].includes(page)?'solver':page==='library'?'trainer':page;
   if(page!=='analysis')review=null;
   if(page!=='trainer')drill=null;
   $('nav').innerHTML=Object.entries(modes).map(([k,v])=>`<a href="#${k}" class="${k===tab?'current':''}">${icon(k)}${v}</a>`).join('');
-  ({analysis,field:fieldView,pressure:pressureView,variance:varianceView,trainer,solver,stats,bank,flow:shots.render,turn:lab,push:lab,resteal:lab,library,history:historyView})[page]();
+  ({analysis,field:fieldView,pressure:pressureView,variance:varianceView,trainer,solver,stats,bank,flow:shots.render,turn:lab,push:lab,resteal:lab,raises:lab,library,history:historyView})[page]();
 }
 function analysis(){
   const g=game;
@@ -304,7 +304,7 @@ function downloadCsv(filename,data){
 }
 function applyChanges(){
   if(page==='field')resetField();
-  if(page==='turn'||page==='push'||page==='resteal')invalidateLab();
+  if(['turn','push','resteal','raises'].includes(page))invalidateLab();
   if(page==='solver')stop();
   render();
 }
@@ -313,6 +313,16 @@ function openGame(g){
 }
 function handle(action){
   const [key,v]=action.split(':'),n=Number(v),g=active();
+  if(page==='raises'&&key.startsWith('tree')){treeAction(key,v);return;}
+  if(page==='raises'&&key==='openSeat'){preAction(key,v);return;}
+  if(page==='resteal'&&key==='expandTree'){
+    raiseGame={...structuredClone(g),threeTo:0,fourTo:0,solveMode:'both'};
+    const cap=Math.min(g.stacks[0]+1,g.stacks[1]+(g.opener==='SB'?0.5:0));
+    const three=3*g.openTo;
+    if(three<cap)raiseGame.threeTo=three;
+    if(2.2*three<cap)raiseGame.fourTo=+(2.2*three).toFixed(6);
+    calcResults.raises=null;raiseNode=0;location.hash='raises';return;
+  }
   if((page==='push'||page==='resteal')&&(['openSeat','openSize','preMode','preDepth','preSeat','preCsv','preQuiz','preAnswer','preNext','preBack'].includes(key)||key==='keepPush')){preAction(key,v);return;}
   if(studioAction(key,v))return;
   if(['compute','cancelLab','route','streetView','turnSide','runout','inspect'].includes(key)){labAction(key,v);return;}
@@ -433,6 +443,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('input',e=>{
   const {name,value}=e.target,g=active();
+  if(name==='decisionNode'){raiseNode=+value;labReport();return;}
   if(studioInput(name,value))return;
   if(name==='allowRaise'||name==='lock'){
     g[name]=e.target.checked;
@@ -457,12 +468,12 @@ document.addEventListener('input',e=>{
   }
   if(name==='cashShare')g.cashShare=value===''?NaN:+value;
   else if(/^head[0-9]$/.test(name))g.bounties[+name[4]]=value===''?NaN:+value;
-  else if(['bet','pot','openTo','iterations','rake','cap','riverBet','samples','raiseTo','lockCall','lockRaise'].includes(name))g[name]=+value;
+  else if(['bet','pot','openTo','threeTo','fourTo','iterations','rake','cap','riverBet','samples','raiseTo','lockCall','lockRaise'].includes(name))g[name]=+value;
   else if(/^b[01]$/.test(name))g.extraBets[+name[1]]=+value;
   else if(/^[sp][0-9]$/.test(name))g[name[0]==='s'?'stacks':'prizes'][+name[1]]=+value;
   else return;
   review=null;$('.replay')?.remove();
-  if(page==='solver'){stop();strategy();}else if(page==='turn'||page==='push'||page==='resteal')invalidateLab();else refresh();
+  if(page==='solver'){stop();strategy();}else if(['turn','push','resteal','raises'].includes(page))invalidateLab();else refresh();
 });
 function hint(e){
   const el=e.target.closest('.stick');

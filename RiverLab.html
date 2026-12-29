@@ -803,6 +803,34 @@ kbd{font:600 12px Open,Arial,sans-serif;background:#252b34;color:#d5dae4;border:
  .sizeReport td,.sizeReport th{font-size:12px;padding:6px 2px}
  .sizeReport td .flat{padding:3px 0}
 }
+
+.depthPresets{margin:18px 0 8px;flex-wrap:wrap}
+.treeNote{border-left:3px solid var(--yellow);color:var(--muted);font-size:13px;padding:11px 13px;background:#27251f;border-radius:6px;margin-top:18px}
+.treeNote b,.rareLine{color:var(--yellow)}
+#labResult:has(.treeMap){scroll-margin-top:84px}
+select[name=decisionNode]{display:block;margin-top:14px;width:100%;max-width:100%;font-weight:600}
+.treeRates,.treePaths{display:grid;gap:7px}
+.treeRates{grid-template-columns:repeat(auto-fit,minmax(20%,1fr));margin:12px 0 16px}
+.treeRates>div{font-size:13px;color:var(--muted);background:#13171c;padding:9px 12px;border-radius:7px;border-bottom:5px solid}
+.treeRates b{display:block;color:var(--ink);font-size:18px}
+.treeMap button{border:0;color:white}
+.treeMap button:disabled{color:#828b9a;background:#282d36}
+.treeMap button:hover{filter:brightness(1.25)}
+.actionEv{margin:10px 0 16px}
+.actionEv td,.actionEv th{padding:7px 4px}
+.actionEv td:first-child,.actionEv th:first-child{text-align:left}
+.actionEv i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px}
+.treePaths{grid-template-columns:1fr 1fr}
+.treePaths button{text-align:left;justify-content:space-between;font-size:13px}
+.treePaths .current{background:#1c3531;border-color:#277361;color:var(--green)}
+@media(max-width:880px){.treePaths{grid-template-columns:1fr}}
+@media(max-width:600px){
+ .treeRates{gap:4px}
+ .treeRates>div{font-size:11px;padding:6px 4px}
+ .treeRates b{font-size:14px}
+ .treePaths button,select[name=decisionNode]{font-size:12px;padding:8px}
+ .depthPresets .chip{padding:5px 9px}
+}
 </style>
 <!--
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
@@ -1047,7 +1075,7 @@ Open Sans subset for RiverLab, Latin and Cyrillic glyphs only.
 <nav></nav><button id="help" class="flat"></button>
 </div></header>
 <main class="wrap"></main>
-<footer class="wrap"><span>RiverLab 0.11.0 · NL Hold’em</span><span>Расчёты выполняются на вашем устройстве</span></footer>
+<footer class="wrap"><span>RiverLab 0.12.0 · NL Hold’em</span><span>Расчёты выполняются на вашем устройстве</span></footer>
 <dialog id="modal"></dialog>
 <dialog id="photoViewer"></dialog>
 <div id="toast" role="status"></div>
@@ -2169,6 +2197,7 @@ const tips={
  ev:['Цена колла','Банк P указан до ставки B. После колла в банке P + 2B. Шансы банка равны B / (P + 2B). EV колла в больших блайндах (BB) равняется эквити × (P + 2B) − B. Фолд имеет EV 0 относительно текущего решения. Если в банке 10 BB и соперник ставит 5 BB, нужно 5 / 20 = 25% эквити. При рейке из итогового банка вычитается комиссия с учётом лимита. Ставка, которую не уравняли, в комиссию не входит. Рейзы и последующие ставки исключены.'],
  icm:['Турниры и ICM','Модель ICM переводит стеки в ожидаемые выплаты. Шанс первого места равен доле фишек. Для каждого следующего места учитываются все возможные наборы победителей и оставшиеся фишки. Поддерживается от 2 до 10 стеков. Для каждого исхода вычисляем выплату и сравниваем с фолдом. Порог эквити учитывает текущую вероятность дележа. В турнире возможен прибыльный по фишкам, но убыточный по деньгам колл. Режим PKO в анализе раздачи отдельно учитывает выплаты за выбивание и оценивает будущие баунти по доле фишек. Разница в уровне игры не учитывается.'],
  solver:['Как работает солвер','На ривере можно задать до трёх размеров ставки. В режиме двух улиц доступен один размер на каждой. Соперник начинает каждую улицу с чека. Вы в позиции (IP) выбираете чек или одну из заданных ставок. Соперник (OOP) отвечает фолдом или коллом. В отдельном режиме ривера можно включить чек-рейз одного размера и задать ответ части диапазона. Алгоритм минимизации сожаления (CFR с отсечением отрицательных значений) уточняет стратегии обеих сторон и усредняет их с линейными весами. Сумма выгод от лучших односторонних отклонений показывает остаточную ошибку равновесия в этой модели. Для ICM и зависящего от ставки рейка игра не имеет постоянной суммы, сходимость не гарантирована.'],
+ raises:['3-бет и 4-бет','После открытия BTN или SB большой блайнд может сбросить, уравнять, повысить или пойти олл-ин. Задайте полную сумму каждого повышения. Размер 0 отключает обычное повышение. На любой колл модель открывает оставшиеся карты без дальнейших ставок. Частоты и EV зависят от этого допущения. Выберите решение в списке над матрицей для разбора ответа соперника.'],
  resteal:['Рестил с BB','Задайте позицию, размер рейза и диапазон открытия. Банк и стеки указываются после обязательных взносов до рейза. При открытии с BTN малый блайнд сбрасывает. BB может сделать пуш или фолд, открывший игрок — колл или фолд. Сравнение размеров сохраняет исходный диапазон открытия и пересчитывает обе стратегии с учётом фиксации.'],
  push:['Пуш или фолд','Стеки задаются после блайндов и анте. SB выбирает пуш или фолд. BB выбирает колл или фолд. Для двух стратегий используется CFR+, для фиксированного диапазона рассчитывается лучший ответ. Учитываются блокеры и все возможные борды. В кэше рейк действует при колле. В турнире можно включить PKO.'],
  ranges:['Свои диапазоны','Создайте диапазон в разделе «Тренажёр → Диапазоны» или сохраните его прямо из окна выбора рук. Из «Пуш или фолд» в библиотеку попадут руки с частотой действия от 50%. Полные частоты обеих сторон доступны в CSV. Для проверки памяти нажмите «Тренировка» напротив названия.'],
@@ -2911,14 +2940,182 @@ function pushChart(g,P,progress=()=>{}){
 }
 if(typeof module!=='undefined')module.exports=pushChart;
 
+// Heads-up continuation after an observed open. A flat call ends betting
+// and runs the board to showdown. Positions are BB, opener, then bystanders.
+function solveRaises(g,P,progress=()=>{}){
+  const {opener,openTo,threeTo,fourTo,stacks,pot,mtt,prizes,iterations=500}=g;
+  const opening=new Set(g.openKeys);
+  if(!['BTN','SB'].includes(opener)||!P.matrix.some(h=>opening.has(h)))
+    throw Error('Выберите позицию и руки открытия.');
+  if(!Number.isInteger(iterations)||iterations<1||iterations>5000)throw Error('Нужно от 1 до 5 000 итераций.');
+  if(!(pot>=1.5&&pot<=1e6)||!stacks.slice(0,2).every(x=>x>0&&x<=1e6)||stacks.length<2)
+    throw Error('Проверьте стеки и банк. В банке должно быть не менее 1,5 BB.');
+  if(mtt&&opener==='BTN'&&stacks.length<3)throw Error('При открытии BTN укажите также стек сбросившего SB.');
+  // Validate the same payout, rake and stack rules as the other solvers.
+  P.payoffs({...g,bet:Math.min(stacks[0],stacks[1])});
+  const posted=[1,opener==='SB'?0.5:0];
+  const depth=posted.map((p,i)=>p+stacks[i]);
+  const cap=Math.min(...depth),eps=8*Number.EPSILON*Math.max(1,cap);
+  if(!Number.isFinite(openTo)||openTo<2||openTo>=cap-eps)
+    throw Error('Укажите открытие от 2 BB и меньше эффективного стека.');
+  for(const [size,min,name] of [[threeTo,2*openTo-1,'3-бет'],[fourTo,2*threeTo-openTo,'4-бет']]){
+    if(size===0)continue;
+    if(!Number.isFinite(size)||size<min-eps||size>=cap-eps)
+      throw Error(name+' должен быть от '+Number(min.toFixed(6))+' BB и меньше '+Number(cap.toFixed(6))+' BB. Для отключения размера укажите 0.');
+  }
+  if(!threeTo&&fourTo)throw Error('Для обычного 4-бета сначала задайте 3-бет.');
+  const groups=P.matchups(typeof showdowns!=='undefined'?showdowns:require('./showdowns'));
+  const seats=[groups,groups.filter(x=>opening.has(x.key))];
+  const N=seats.map(side=>side.length),vec=n=>new Float64Array(n);
+  const total=seats[1].reduce((s,x)=>s+x.count,0)*1225*1712304;
+  const prob=[vec(N[0]*N[1]),vec(N[0]*N[1])];
+  const pairs=[];
+  for(let i=0;i<N[0];i++)for(let j=0;j<N[1];j++){
+    const x=seats[1][j].match[i]; // win is from the opener's perspective.
+    const a=i*N[1]+j,b=j*N[0]+i;
+    prob[0][a]=prob[1][b]=x.n/total;
+    pairs.push({a,b,win:x.win/total,tie:x.tie/total,lose:(x.n-x.win-x.tie)/total});
+  }
+  // Utility at each leaf. Uncalled chips are returned and only matched
+  // showdowns pay rake. A PKO is paid only if the loser has zero chips.
+  function money(changes,winner){
+    if(!mtt)return changes;
+    const end=stacks.map((x,i)=>i<2?x+changes[i]:x);
+    if(winner!=null&&Math.abs(end[1-winner])<eps)end[1-winner]=0;
+    const bounty=g.pko?P.bountyValue(g,end,winner,winner==null?-1:1-winner).values:null;
+    return P.icm(end,prizes).slice(0,2).map((v,i)=>v+(bounty?.[i]||0));
+  }
+  const offset=money([0,pot]);
+  const relative=pay=>pay.map((v,i)=>v-offset[i]);
+  const showdownsBySize=new Map();
+  function showdown(to){
+    if(showdownsBySize.has(to))return showdownsBySize.get(to);
+    const paid=posted.map(p=>to-p),bank=pot+paid[0]+paid[1];
+    const net=bank-(mtt?0:Math.min(bank*(g.rake||0)/100,g.cap||Infinity));
+    const [won,lost,split]=[[net,0],[0,net],[net/2,net/2]].map((shares,index)=>
+      relative(money(shares.map((x,i)=>x-paid[i]),index<2?index:null)));
+    const tables=prob.map(p=>vec(p.length));
+    for(const {a,b,win,tie,lose} of pairs){
+      tables[0][a]=won[0]*lose+lost[0]*win+split[0]*tie;
+      tables[1][b]=won[1]*lose+lost[1]*win+split[1]*tie;
+    }
+    showdownsBySize.set(to,tables);
+    return tables;
+  }
+  // Each raise has a unique history. Retain both the small raise and jam
+  // when legal, and keep direct jam responses separate from later jams.
+  const nodes=[];
+  function build(actor,previous,to,level,allIn){
+    const id=nodes.length,n=N[actor],other=1-actor;
+    const cost=previous-posted[actor];
+    const fold=relative(money(actor?[pot+cost,-cost]:[-cost,pot+cost]));
+    const node={id,actor,level,allIn,to,bank:pot+cost+to-posted[other],due:to-previous,
+      fold,call:showdown(to),actions:[],value:N.map(vec),scratch:vec(n)};
+    nodes.push(node);
+    node.actions.push({name:'fold'},{name:'call'});
+    if(!allIn){
+      const small=level===2?threeTo:level===3?fourTo:0;
+      if(small)node.actions.push({name:'raise',to:small,child:build(other,to,small,level+1,false)});
+      node.actions.push({name:'jam',to:cap,child:build(other,to,cap,level+1,true)});
+    }
+    for(const action of node.actions){
+      action.freq=vec(n).fill(1/node.actions.length);
+      action.regret=vec(n);action.sum=vec(n);action.ev=vec(n);
+      action.reach=vec(n);
+    }
+    return node;
+  }
+  const root=build(0,1,openTo,2,false);
+  const ones=N.map(n=>vec(n).fill(1));
+  // CFR+ with alternating updates. Counterfactual values include chance
+  // and the other player's reach only. Average policies use own reach.
+  function dot(matrix,row,v){
+    let y=0;
+    for(let j=0;j<v.length;j++)y+=matrix[row+j]*v[j];
+    return y;
+  }
+  function walk(node,k,own,opp,t,best){
+    const {actor,actions,value,scratch}=node,out=value[k],n=N[k],m=N[1-k];
+    const us=actor===k;
+    out.fill(0);
+    for(const a of actions){
+      const reach=us?own:opp;
+      for(let i=0;i<reach.length;i++)a.reach[i]=reach[i]*a.freq[i];
+      if(a.child){
+        const v=walk(a.child,k,us?a.reach:own,us?opp:a.reach,t,best);
+        if(us)a.ev.set(v);
+        else for(let i=0;i<n;i++)out[i]+=v[i];
+      }else{
+        const fold=a.name==='fold',table=fold?prob[k]:node.call[k],scale=fold?node.fold[k]:1;
+        for(let i=0;i<n;i++){
+          const v=scale*dot(table,i*m,us?opp:a.reach);
+          if(us)a.ev[i]=v;
+          else out[i]+=v;
+        }
+      }
+    }
+    if(!us)return out;
+    for(let i=0;i<n;i++){
+      let v=best?-Infinity:0;
+      for(const a of actions)v=best?Math.max(v,a.ev[i]):v+a.freq[i]*a.ev[i];
+      out[i]=v;
+      if(t){
+        let norm=0;
+        for(const a of actions){
+          a.sum[i]+=t*a.reach[i];
+          a.regret[i]=Math.max(0,a.regret[i]+a.ev[i]-v);
+          norm+=a.regret[i];
+        }
+        for(const a of actions)a.freq[i]=norm?a.regret[i]/norm:1/actions.length;
+      }else if(!best){
+        scratch[i]=dot(prob[k],i*m,opp);
+        node.own=own;
+      }
+    }
+    return out;
+  }
+  const traverse=(k,t=0,best=false)=>walk(root,k,ones[k],ones[1-k],t,best).reduce((s,v)=>s+v,0);
+  for(let t=1;t<=iterations;t++){
+    traverse(0,t);traverse(1,t);
+    if(t%50===0)progress(t/iterations);
+  }
+  for(const {actor,actions} of nodes)for(let i=0;i<N[actor];i++){
+    let norm=0;
+    for(const a of actions)norm+=a.sum[i];
+    for(const a of actions)a.freq[i]=norm?a.sum[i]/norm:1/actions.length;
+  }
+  const gains=[0,1].map(k=>{
+    const best=traverse(k,0,true);
+    return Math.max(0,best-traverse(k));
+  });
+  const result=nodes.map(({id,actor,level,allIn,to,bank,due,actions,own,scratch})=>{
+    const totals=actions.map(()=>0);
+    let reach=0;
+    const rows=seats[actor].map(({key,hero},i)=>{
+      const weight=own[i]*scratch[i];
+      reach+=weight;
+      const freq=actions.map((a,j)=>{
+        totals[j]+=weight*a.freq[i];
+        return a.freq[i];
+      });
+      const ev=actions.map(a=>scratch[i]?(a.ev[i]-actions[0].ev[i])/scratch[i]:null);
+      return {key,hero,weight,freq,ev};
+    });
+    return {id,actor,level,allIn,to,bank,due,reach,rows,
+      actions:actions.map(({name,to,child},j)=>({name,to,next:child?.id,rate:reach?totals[j]/reach:null}))};
+  });
+  return {nodes:result,gains,iterations,cap};
+}
+if(typeof module!=='undefined')module.exports=solveRaises;
+
 const turnGame={board:P.parse('Qh9s4h2c'),pot:12,bet:6,riverBet:9,mtt:false,stacks:[20,32,8],prizes:[500,300,200],
   ip:P.presets[0].keys,oop:P.presets[1].keys,iterations:200};
 const pushGame={board:[],pot:1.5,mtt:true,stacks:[9.5,16,6],prizes:[500,300,200],keys:P.presets[2].keys,solveMode:"both",iterations:1000};
 const restealGame={...structuredClone(pushGame),mtt:false,stacks:[14,15,6],opener:'BTN',openTo:2.5,openKeys:P.presets[2].keys,keys:P.presets[1].keys};
 const preSeats=g=>g.opener?['BB',g.opener]:['SB','BB'];
-const calcResults={turn:null,push:null,resteal:null};
+const calcResults={turn:null,push:null,resteal:null,raises:null};
 let calcTask=null,route=0,riverCard=-1,turnSide=0,viewStreet=0,pushHand='A5s';
-const labTabs=()=>`<div class="labTabs">${[['solver','Ривер'],['turn','Тёрн и ривер'],['push','Пуш или фолд'],['resteal','Рестил BB']].map(([id,title])=>`<a href="#${id}" class="${id===page?'active':''}">${title}</a>`).join('')}</div>`;
+const labTabs=()=>`<div class="labTabs">${[['solver','Ривер'],['turn','Тёрн и ривер'],['push','Пуш или фолд'],['resteal','Рестил BB'],['raises','3-бет и 4-бет']].map(([id,title])=>`<a href="#${id}" class="${id===page?'active':''}">${title}</a>`).join('')}</div>`;
 function lab(){
   const g=active(),isTurn=page==='turn';
   const controls=isTurn?`<p>Игра один на один. Соперник начинает каждую улицу с чека. Вы можете чекнуть или поставить, он отвечает коллом или фолдом.</p>
@@ -2927,29 +3124,32 @@ function lab(){
     <div class="money">${['ip','oop'].map((k,i)=>`<div><h3>${i?'Соперник · OOP':'Вы · IP'}</h3>${btn(rangeName(g[k]),'range:'+k,'grid','full')}</div>`).join('')}</div>
     <div class="triple">${field('Банк','pot',g.pot)}${field('Тёрн','bet',g.bet)}${field('Ривер','riverBet',g.riverBet)}</div>
     <p>Один размер ставки на каждой улице. Для игры нужны стеки, покрывающие обе ставки. Максимум 25 000 пар рук.</p>`:
-    pushSetupView(g);
+    page==='raises'?raiseSetup(g):pushSetupView(g);
   const name='iterations';
-  main.innerHTML=top(isTurn?'Тёрн и ривер':g.opener?'Рестил с BB':'Пуш или фолд',labTabs())+`<div class="layout lab">
+  main.innerHTML=top(isTurn?'Тёрн и ривер':page==='raises'?'3-бет и 4-бет':g.opener?'Рестил с BB':'Пуш или фолд',labTabs())+`<div class="layout lab">
     <section><div class="between">${heading(isTurn?'Две улицы':g.opener?'Открытие '+g.opener:'Префлоп · SB против BB','cards')}${modeBar(g)}</div>
     ${controls}${tableRules(g,!isTurn)}${isTurn?'':bountyInputs(g,true)}
-    <div class="between actions"><label ${isTurn||g.solveMode==='both'?'':'hidden'}>Итерации <select name="${name}">${(isTurn?[50,200,500]:[250,1000,5000]).map(n=>`<option ${n===g[name]?'selected':''}>${n}</option>`).join('')}</select></label>
+    <div class="between actions"><label ${isTurn||page==='raises'||g.solveMode==='both'?'':'hidden'}>Итерации <select name="${name}">${(isTurn?[50,200,500]:[250,1000,5000]).map(n=>`<option ${n===g[name]?'selected':''}>${n}</option>`).join('')}</select></label>
       ${btn('Рассчитать','compute','play','primary')}</div>
     </section><section id="labResult"></section></div><section id="labDetail" hidden></section>`;
   labReport();
 }
 function cancelCalculation(){
-  pushQuiz=null;calcTask?.terminate();calcTask=null;
+  pushQuiz=null;raiseQuiz=null;calcTask?.terminate();calcTask=null;
 }
 function invalidateLab(){
   cancelCalculation();
-  calcResults[page]=null;
+  calcResults[page]=null;if(page==='raises')raiseNode=0;
   if($('#labResult'))labReport();
 }
 function compute(){
   invalidateLab();
-  const source=`const showdowns=${page!=='turn'?JSON.stringify(showdowns):'[]'};const p=(${mathFactory.toString()})(); const run=(${(page==='turn'?solveTurn:pushChart).toString()});
+  const source=`const showdowns=${page!=='turn'?JSON.stringify(showdowns):'[]'};const p=(${mathFactory.toString()})(); const run=(${(page==='turn'?solveTurn:page==='raises'?solveRaises:pushChart).toString()});
     onmessage=e=>{try{
       const g=e.data;
+      if(${page==='raises'}){
+        postMessage({result:run(g,p,x=>postMessage({progress:x}))});return;
+      }
       const sizes=g.opener?[...new Set([g.openTo,2,2.5,3])].filter((v,i)=>!i||v<Math.min(g.stacks[0]+1,g.stacks[1]+(g.opener==='SB'?0.5:0))):[null];
       const results=sizes.map((v,i)=>run(v===null?g:{...g,openTo:v},p,x=>postMessage({progress:(i+x)/sizes.length})));
       const result=results[0];
@@ -2974,9 +3174,10 @@ function labReport(error=''){
   if(!$('#labResult'))return;
   $('#labDetail').hidden=true;
   if(!r){
-    $('#labResult').innerHTML=`<div class="emptyState">${icon(isTurn?'solver':'grid',55)}<h2>${calcTask?'Расчёт <span id="labProgress">0%</span>':error?'Проверьте сценарий':isTurn?'Как изменится игра на ривере?':'Карта 169 стартовых рук'}</h2><p>${escaped(error)||(isTurn?'Алгоритм CFR+ перебирает все совместимые руки и карты ривера. Посмотрите, как первая ставка меняет обе стратегии.':page==='resteal'?'Сравните ответный пуш BB и фолд после открытия. В матрице колла доступны только руки открытия. Обычный колл BB и другие 3-беты исключены.':'Рассчитайте пуш SB и колл BB. Для каждого сочетания рук учтены все возможные борды. Другие размеры рейза и лимп не рассматриваются.')}</p>${calcTask?btn('Остановить','cancelLab'):''}</div>`;
+    $('#labResult').innerHTML=`<div class="emptyState">${icon(isTurn?'solver':'grid',55)}<h2>${calcTask?'Расчёт <span id="labProgress">0%</span>':error?'Проверьте сценарий':isTurn?'Как изменится игра на ривере?':'Карта 169 стартовых рук'}</h2><p>${escaped(error)||(isTurn?'Алгоритм CFR+ перебирает все совместимые руки и карты ривера. Посмотрите, как первая ставка меняет обе стратегии.':page==='raises'?'Сравните фолд, колл, повышение и олл-ин. Выберите решение в дереве, чтобы увидеть матрицу рук и EV действий.':page==='resteal'?'Сравните ответный пуш BB и фолд после открытия. В матрице колла доступны только руки открытия. Обычный колл BB и другие 3-беты исключены.':'Рассчитайте пуш SB и колл BB. Для каждого сочетания рук учтены все возможные борды. Другие размеры рейза и лимп не рассматриваются.')}</p>${calcTask?btn('Остановить','cancelLab'):''}</div>`;
     return;
   }
+  if(page==='raises'){treeReport(r);return;}
   if(!isTurn){pushReport(r);return;}
   const show=r.routes[route];
   if(riverCard<0||!show.some(l=>l.card===riverCard&&l.ip.reach))riverCard=show.find(l=>l.ip.reach)?.card??-1;
@@ -3055,7 +3256,7 @@ function pushReport(r){
     <p>Риск ${jam} ${num(r.risk,2)} BB · Доплата ${caller} ${num(r.owed,2)} BB. Для каждой совместимой пары карт учтены все 1 712 304 борда. ${g.opener?'Без колла BB и других 3-бетов.':'Лимпы и промежуточные рейзы исключены.'}</p>
     <div class="preGap">${r.gains.map((gain,i)=>`<div>${r.fixed===i?'При снятии фиксации':'Возможная прибавка'} ${i?caller:jam}<b>${num(gain,6)}${unit(g)}</b></div>`).join('')}</div>
     <p>${fixed?'Для фиксированной стороны показана выгода от перехода к лучшему ответу.':'Сумма возможных улучшений за раздачу (NashConv) · '+num(r.gains[0]+r.gains[1],6)+unit(g)+'. Стратегия приближённая. '+(g.mtt||g.rake?'При ICM, баунти или рейке сходимость не гарантирована.':'Увеличьте число итераций и сравните результаты.')}</p>
-    ${sizeReport}${btn('Сохранить '+seat+' от 50%','keepPush','save')}<p>В библиотеку попадут группы с частотой от 50%. Точные частоты обоих игроков сохраняются в CSV.</p>`;
+    ${sizeReport}${g.opener?btn('Перенести в 3-бет и 4-бет','expandTree','solver') : ''} ${btn('Сохранить '+seat+' от 50%','keepPush','save')}<p>В библиотеку попадут группы с частотой от 50%. Точные частоты обоих игроков сохраняются в CSV.</p>`;
 }
 const trainable=x=>x.ev!=null&&Math.abs(x.ev)>1e-6;
 function quizReport(box){
@@ -3124,6 +3325,121 @@ function labAction(key,v){
     case 'inspect':pushHand=v;break;
   }
   labReport();
+}
+
+let raiseGame={board:[],opener:'BTN',openKeys:P.presets[2].keys,stacks:[39,40,12],prizes:[500,300,0],
+  openTo:3,threeTo:9,fourTo:20,pot:1.5,mtt:false,iterations:1000};
+let raiseNode=0,raiseHand='AQs',raiseQuiz=null;
+const treeColors={fold:'#663546',call:'#176a55',raise:'#51449b',jam:'#995325'};
+const treeAmount=x=>x.toLocaleString('ru-RU',{maximumFractionDigits:5});
+const treeRate=x=>x>0&&x<.0001?'<0,01%':pct(x,2);
+function treeLabel(node){
+  const actor=node.actor?raiseGame.opener:'BB';
+  const bet=node.level===2?'открытия':node.level+'-бета';
+  return actor+' после '+bet+(node.allIn?' олл-ин':'')+' до '+treeAmount(node.to);
+}
+const treeMove=(n,a)=>a.name==='fold'?'Фолд':a.name==='call'?'Колл':a.name==='jam'?'Олл-ин':(n.level+1)+'-бет';
+function raiseSetup(g){
+  return `<div class="between preHead openerRow"><h3>Кто открылся</h3>${segments(['BTN','SB'],+(g.opener==='SB'),'openSeat')}</div>
+    <p>${g.opener==='BTN'?'Баттон открывается, SB сбрасывает.':'Открывается малый блайнд.'} Диапазон открытия фиксирован. Банк и остатки укажите после обязательных взносов, до рейза.</p>
+    <div class="money">${field('Банк до рейза','pot',g.pot)}
+    <div><h3>Открытие ${g.opener} · ${pct(P.combos(g.openKeys).length/1326)}</h3>${btn(rangeName(g.openKeys),'range:openKeys','grid','full')}</div></div>
+    <div class="triple">${field('Рейз до','openTo',g.openTo)}${field('3-бет до','threeTo',g.threeTo)}${field('4-бет до','fourTo',g.fourTo)}</div>
+    <p>Размеры включают блайнд. Укажите 0 для отключения обычного повышения. Олл-ин доступен отдельно.</p>
+    <div class="row depthPresets">${[15,25,40,100].map(n=>btn(n+' BB','treeDepth:'+n,'','chip')).join('')}</div>
+    <p>Примеры меняют глубину двух стеков, банк и размеры рейзов. Анте сбрасывается.</p>
+    ${g.mtt?'':`<div class="money">${field('Остаток BB','s0',g.stacks[0])}${field('Остаток '+g.opener,'s1',g.stacks[1])}</div>`}
+    <div class="treeNote"><b>Модель без ставок после флопа</b><br>После любого колла сразу считаем вскрытие. Это может завысить ценность колла, особенно с глубокими стеками.</div>`;
+}
+function treeCells(n,selected){
+  const lookup=new Map(n.rows.map(x=>[x.key,x]));
+  return P.matrix.map(key=>{
+    const x=lookup.get(key);
+    if(!x?.weight)return `<button disabled title="${key} · Нет в этой линии">${key}</button>`;
+    let end=0;
+    const color=x.freq.map((f,j)=>{
+      const start=end;end+=100*f;
+      return treeColors[n.actions[j].name]+' '+start+'% '+end+'%';
+    }).join(',');
+    const hint=n.actions.map((a,i)=>treeMove(n,a)+' '+pct(x.freq[i],2)).join(' · ');
+    return `<button data-act="treeHand:${key}" class="${x===selected?'selected':''}" title="${key} · ${hint}" aria-pressed="${x===selected}" style="background:linear-gradient(90deg,${color})">${key}</button>`;
+  }).join('');
+}
+function treeHandTable(n,x){
+  return `<div class="between preHead">${heading(handText(x.hero)+' '+x.key,'cards')}<span class="badge">EV относительно фолда</span></div>
+    <table class="actionEv"><thead><tr><th>Действие</th><th>Частота</th><th>EV</th></tr></thead>
+    <tbody>${n.actions.map((a,i)=>`<tr><td><i style="background:${treeColors[a.name]}"></i>${treeMove(n,a)} ${a.to?treeAmount(a.to):''}</td>
+      <td>${treeRate(x.freq[i])}</td><td class="${valueClass(x.ev[i])}">${preMoney(x.ev[i])}</td></tr>`).join('')}</tbody></table>`;
+}
+function treeReport(r){
+  const n=r.nodes[raiseNode],box=$('#labResult'),g=raiseGame;
+  if(raiseQuiz){treeQuizView(box,n);return;}
+  const x=n.rows.find(y=>y.key===raiseHand&&y.weight)||n.rows.reduce((best,y)=>best.weight>=y.weight?best:y);
+  box.innerHTML=`<div class="between preHead">${heading('Решение','grid')}<span class="badge">Доходит ${treeRate(n.reach)}</span></div>
+    <select name="decisionNode" aria-label="Решение префлопа">${r.nodes.map(y=>`<option value="${y.id}" ${n===y?'selected':''}>${treeLabel(y)} BB</option>`).join('')}</select>
+    <p>Банк ${treeAmount(n.bank)} BB · Доплата ${treeAmount(n.due)} BB · Эквити для колла без рейка и ICM ${pct(n.due/(n.bank+n.due))}</p>
+    ${n.reach<.001?'<p class="rareLine">Редкая линия. Частоты и EV могут быть нестабильными.</p>':''}
+    <div class="treeRates">${n.actions.map(a=>`<div style="border-color:${treeColors[a.name]}">${treeMove(n,a)}<b>${pct(a.rate)}</b></div>`).join('')}</div>
+    <div class="matrix treeMap">${treeCells(n,x)}</div>
+    <p>Ширина цвета показывает частоту действия. Серые руки не доходят до этого решения.</p>
+    ${n.reach?treeHandTable(n,x):'<p>В этом расчёте игроки не доходят до выбранной линии.</p>'}
+    <div class="row preButtons">${n.reach?btn('Тренировка','treeQuiz','trainer','primary'):''}${btn('Все решения CSV','treeCsv','download')}</div>`;
+  const detail=$('#labDetail');
+  detail.hidden=false;
+  detail.innerHTML=`<div class="between preHead">${heading('Дерево решений','solver')}<span class="badge">${num(r.iterations,0)} итераций CFR+</span></div>
+    <p>Нажмите на решение, чтобы открыть матрицу. Процент справа — доля раздач после открытия, в которых игроки доходят до этой ставки.</p>
+    <div class="treePaths">${r.nodes.map(y=>`<button class="${n===y?'current':''}" data-act="treePath:${y.id}"><span>${treeLabel(y)} BB</span><b>${treeRate(y.reach)}</b></button>`).join('')}</div>
+    <div class="preGap">${r.gains.map((gain,k)=>`<div>Возможная прибавка ${k?g.opener:'BB'}<b>${num(gain,6)}${unit(g)}</b></div>`).join('')}</div>
+    <p>Каждая прибавка показывает, сколько можно выиграть за раздачу, изменив только свою стратегию во всём дереве. Частоты приближённые. ${g.mtt||g.rake?'При ICM, баунти и рейке сходимость не гарантирована.':'Для проверки увеличьте число итераций.'}</p>`;
+}
+function treeQuizView(box,n){
+  const q=raiseQuiz,x=q.cards[q.i];
+  box.innerHTML=`<div class="between preHead">${heading('Тренировка','trainer')}${btn('К матрице','treeBack','undo','flat')}</div>
+    <p>${treeLabel(n)} BB · Банк ${treeAmount(n.bank)} BB</p>
+    ${x?`<h3>Рука ${q.i+1} из ${q.cards.length} · ${x.key}</h3>${cardRow(x.hero,2)}
+    ${q.pick==null?`<p>У какого действия наибольшее EV в этой модели?</p><div class="row preButtons">${n.actions.map((a,j)=>btn(treeMove(n,a)+(a.to?' '+treeAmount(a.to):''),'treePick:'+j)).join('')}</div>`:
+      `<p>Ваш выбор — ${treeMove(n,n.actions[q.pick])}. Потеря EV ${num(q.last,4)}${unit(raiseGame)}.</p>${treeHandTable(n,x)}
+      ${btn(q.i+1===q.cards.length?'Итоги':'Дальше','treeNext','next','primary')}`}`:
+      `<h3>Решено рук · ${q.i}</h3><p>Упущенное EV за упражнения ${num(q.cost,4)}${unit(raiseGame)}. Это сумма по учебным рукам.</p>${btn('Повторить','treeQuiz','trainer','primary')}`}`;
+}
+function treeAction(key,v){
+  const g=raiseGame,r=calcResults.raises,n=r?.nodes[raiseNode];
+  switch(key){
+    case 'treeDepth':{
+      const d=+v;
+      [g.openTo,g.threeTo,g.fourTo]=({15:[2,5,0],25:[2.5,7,15],40:[3,9,20],100:[2.5,10,24]})[d];
+      g.pot=1.5;g.stacks[0]=d-1;g.stacks[1]=d-(g.opener==='SB'?0.5:0);
+      applyChanges();return;
+    }
+    case 'treeHand':raiseHand=v;break;
+    case 'treePath':raiseNode=+v;break;
+    case 'treeCsv':{
+      const lines=['node,position,facing_bet,facing_all_in,to_bb,pot_bb,call_bb,reach,hand,hand_reach,action,raise_to_bb,frequency,ev_vs_fold,unit'];
+      for(const y of r.nodes)for(const x of y.rows)if(x.weight)y.actions.forEach((a,i)=>{
+        lines.push([y.id,y.actor?g.opener:'BB',y.level,+y.allIn,y.to,y.bank,y.due,y.reach,x.key,x.weight,a.name,a.to,x.freq[i],x.ev[i],g.mtt?'USD':'BB'].join(','));
+      });
+      downloadCsv('RiverLab-raises.csv',lines.join('\n'));return;
+    }
+    case 'treeQuiz':{
+      const pool=n.rows.filter(x=>x.weight>0);
+      const cards=[];
+      while(pool.length&&cards.length<10){
+        let draw=Math.random()*pool.reduce((sum,x)=>sum+x.weight,0);
+        const index=pool.findIndex(x=>(draw-=x.weight)<=0);
+        cards.push(pool.splice(index,1)[0]);
+      }
+      raiseQuiz={cards,i:0,cost:0,pick:null};break;
+    }
+    case 'treePick':{
+      if(!raiseQuiz||raiseQuiz.pick!=null)return;
+      const ev=raiseQuiz.cards[raiseQuiz.i].ev;
+      raiseQuiz.pick=+v;raiseQuiz.last=Math.max(...ev)-ev[+v];raiseQuiz.cost+=raiseQuiz.last;break;
+    }
+    case 'treeNext':raiseQuiz.i++;raiseQuiz.pick=null;break;
+    case 'treeBack':raiseQuiz=null;break;
+  }
+  labReport();
+  if(key==='treePath')$('#labResult').scrollIntoView({block:'start'});
 }
 
 let ranges=[],rangeQuiz=null;
@@ -4622,19 +4938,19 @@ let game=defaults(), river={...structuredClone(base),board:P.parse('Qh9s4h2c8d')
 let page, result, choice, graph=0, draft, job, solved, side=0, query='',historyMode=0,threshold=0;
 let quiz, quizMode=0,answer,score=[0,0],saved=[];
 try {saved=JSON.parse(localStorage.getItem('riverlab-v1')||'[]');}catch{}
-const active=()=>page==='field'?fieldGame:page==='turn'?turnGame:page==='push'?pushGame:page==='resteal'?restealGame:page==='solver'?river:game;
+const active=()=>page==='field'?fieldGame:page==='turn'?turnGame:page==='push'?pushGame:page==='resteal'?restealGame:page==='raises'?raiseGame:page==='solver'?river:game;
 const modeBar=g=>segments(['Кэш','Турнир'],+g.mtt,'mode');
 const saveButton=()=>btn('Сохранить','save','save','primary');
 function render(){
   const routeName=location.hash.slice(1);
-  page=Object.hasOwn(modes,routeName)||['turn','resteal','push','library','flow','field','pressure','variance'].includes(routeName)?routeName:'analysis';
+  page=Object.hasOwn(modes,routeName)||['turn','resteal','raises','push','library','flow','field','pressure','variance'].includes(routeName)?routeName:'analysis';
   if(page!=='field')stopField();
   if(page!=='flow')shots.release();
-  const tab=['flow','field','pressure','variance'].includes(page)?'analysis':['turn','resteal','push'].includes(page)?'solver':page==='library'?'trainer':page;
+  const tab=['flow','field','pressure','variance'].includes(page)?'analysis':['turn','resteal','raises','push'].includes(page)?'solver':page==='library'?'trainer':page;
   if(page!=='analysis')review=null;
   if(page!=='trainer')drill=null;
   $('nav').innerHTML=Object.entries(modes).map(([k,v])=>`<a href="#${k}" class="${k===tab?'current':''}">${icon(k)}${v}</a>`).join('');
-  ({analysis,field:fieldView,pressure:pressureView,variance:varianceView,trainer,solver,stats,bank,flow:shots.render,turn:lab,push:lab,resteal:lab,library,history:historyView})[page]();
+  ({analysis,field:fieldView,pressure:pressureView,variance:varianceView,trainer,solver,stats,bank,flow:shots.render,turn:lab,push:lab,resteal:lab,raises:lab,library,history:historyView})[page]();
 }
 function analysis(){
   const g=game;
@@ -4920,7 +5236,7 @@ function downloadCsv(filename,data){
 }
 function applyChanges(){
   if(page==='field')resetField();
-  if(page==='turn'||page==='push'||page==='resteal')invalidateLab();
+  if(['turn','push','resteal','raises'].includes(page))invalidateLab();
   if(page==='solver')stop();
   render();
 }
@@ -4929,6 +5245,16 @@ function openGame(g){
 }
 function handle(action){
   const [key,v]=action.split(':'),n=Number(v),g=active();
+  if(page==='raises'&&key.startsWith('tree')){treeAction(key,v);return;}
+  if(page==='raises'&&key==='openSeat'){preAction(key,v);return;}
+  if(page==='resteal'&&key==='expandTree'){
+    raiseGame={...structuredClone(g),threeTo:0,fourTo:0,solveMode:'both'};
+    const cap=Math.min(g.stacks[0]+1,g.stacks[1]+(g.opener==='SB'?0.5:0));
+    const three=3*g.openTo;
+    if(three<cap)raiseGame.threeTo=three;
+    if(2.2*three<cap)raiseGame.fourTo=+(2.2*three).toFixed(6);
+    calcResults.raises=null;raiseNode=0;location.hash='raises';return;
+  }
   if((page==='push'||page==='resteal')&&(['openSeat','openSize','preMode','preDepth','preSeat','preCsv','preQuiz','preAnswer','preNext','preBack'].includes(key)||key==='keepPush')){preAction(key,v);return;}
   if(studioAction(key,v))return;
   if(['compute','cancelLab','route','streetView','turnSide','runout','inspect'].includes(key)){labAction(key,v);return;}
@@ -5049,6 +5375,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('input',e=>{
   const {name,value}=e.target,g=active();
+  if(name==='decisionNode'){raiseNode=+value;labReport();return;}
   if(studioInput(name,value))return;
   if(name==='allowRaise'||name==='lock'){
     g[name]=e.target.checked;
@@ -5073,12 +5400,12 @@ document.addEventListener('input',e=>{
   }
   if(name==='cashShare')g.cashShare=value===''?NaN:+value;
   else if(/^head[0-9]$/.test(name))g.bounties[+name[4]]=value===''?NaN:+value;
-  else if(['bet','pot','openTo','iterations','rake','cap','riverBet','samples','raiseTo','lockCall','lockRaise'].includes(name))g[name]=+value;
+  else if(['bet','pot','openTo','threeTo','fourTo','iterations','rake','cap','riverBet','samples','raiseTo','lockCall','lockRaise'].includes(name))g[name]=+value;
   else if(/^b[01]$/.test(name))g.extraBets[+name[1]]=+value;
   else if(/^[sp][0-9]$/.test(name))g[name[0]==='s'?'stacks':'prizes'][+name[1]]=+value;
   else return;
   review=null;$('.replay')?.remove();
-  if(page==='solver'){stop();strategy();}else if(page==='turn'||page==='push'||page==='resteal')invalidateLab();else refresh();
+  if(page==='solver'){stop();strategy();}else if(['turn','push','resteal','raises'].includes(page))invalidateLab();else refresh();
 });
 function hint(e){
   const el=e.target.closest('.stick');

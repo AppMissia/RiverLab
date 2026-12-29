@@ -3,9 +3,9 @@ const turnGame={board:P.parse('Qh9s4h2c'),pot:12,bet:6,riverBet:9,mtt:false,stac
 const pushGame={board:[],pot:1.5,mtt:true,stacks:[9.5,16,6],prizes:[500,300,200],keys:P.presets[2].keys,solveMode:"both",iterations:1000};
 const restealGame={...structuredClone(pushGame),mtt:false,stacks:[14,15,6],opener:'BTN',openTo:2.5,openKeys:P.presets[2].keys,keys:P.presets[1].keys};
 const preSeats=g=>g.opener?['BB',g.opener]:['SB','BB'];
-const calcResults={turn:null,push:null,resteal:null};
+const calcResults={turn:null,push:null,resteal:null,raises:null};
 let calcTask=null,route=0,riverCard=-1,turnSide=0,viewStreet=0,pushHand='A5s';
-const labTabs=()=>`<div class="labTabs">${[['solver','Ривер'],['turn','Тёрн и ривер'],['push','Пуш или фолд'],['resteal','Рестил BB']].map(([id,title])=>`<a href="#${id}" class="${id===page?'active':''}">${title}</a>`).join('')}</div>`;
+const labTabs=()=>`<div class="labTabs">${[['solver','Ривер'],['turn','Тёрн и ривер'],['push','Пуш или фолд'],['resteal','Рестил BB'],['raises','3-бет и 4-бет']].map(([id,title])=>`<a href="#${id}" class="${id===page?'active':''}">${title}</a>`).join('')}</div>`;
 function lab(){
   const g=active(),isTurn=page==='turn';
   const controls=isTurn?`<p>Игра один на один. Соперник начинает каждую улицу с чека. Вы можете чекнуть или поставить, он отвечает коллом или фолдом.</p>
@@ -14,29 +14,32 @@ function lab(){
     <div class="money">${['ip','oop'].map((k,i)=>`<div><h3>${i?'Соперник · OOP':'Вы · IP'}</h3>${btn(rangeName(g[k]),'range:'+k,'grid','full')}</div>`).join('')}</div>
     <div class="triple">${field('Банк','pot',g.pot)}${field('Тёрн','bet',g.bet)}${field('Ривер','riverBet',g.riverBet)}</div>
     <p>Один размер ставки на каждой улице. Для игры нужны стеки, покрывающие обе ставки. Максимум 25 000 пар рук.</p>`:
-    pushSetupView(g);
+    page==='raises'?raiseSetup(g):pushSetupView(g);
   const name='iterations';
-  main.innerHTML=top(isTurn?'Тёрн и ривер':g.opener?'Рестил с BB':'Пуш или фолд',labTabs())+`<div class="layout lab">
+  main.innerHTML=top(isTurn?'Тёрн и ривер':page==='raises'?'3-бет и 4-бет':g.opener?'Рестил с BB':'Пуш или фолд',labTabs())+`<div class="layout lab">
     <section><div class="between">${heading(isTurn?'Две улицы':g.opener?'Открытие '+g.opener:'Префлоп · SB против BB','cards')}${modeBar(g)}</div>
     ${controls}${tableRules(g,!isTurn)}${isTurn?'':bountyInputs(g,true)}
-    <div class="between actions"><label ${isTurn||g.solveMode==='both'?'':'hidden'}>Итерации <select name="${name}">${(isTurn?[50,200,500]:[250,1000,5000]).map(n=>`<option ${n===g[name]?'selected':''}>${n}</option>`).join('')}</select></label>
+    <div class="between actions"><label ${isTurn||page==='raises'||g.solveMode==='both'?'':'hidden'}>Итерации <select name="${name}">${(isTurn?[50,200,500]:[250,1000,5000]).map(n=>`<option ${n===g[name]?'selected':''}>${n}</option>`).join('')}</select></label>
       ${btn('Рассчитать','compute','play','primary')}</div>
     </section><section id="labResult"></section></div><section id="labDetail" hidden></section>`;
   labReport();
 }
 function cancelCalculation(){
-  pushQuiz=null;calcTask?.terminate();calcTask=null;
+  pushQuiz=null;raiseQuiz=null;calcTask?.terminate();calcTask=null;
 }
 function invalidateLab(){
   cancelCalculation();
-  calcResults[page]=null;
+  calcResults[page]=null;if(page==='raises')raiseNode=0;
   if($('#labResult'))labReport();
 }
 function compute(){
   invalidateLab();
-  const source=`const showdowns=${page!=='turn'?JSON.stringify(showdowns):'[]'};const p=(${mathFactory.toString()})(); const run=(${(page==='turn'?solveTurn:pushChart).toString()});
+  const source=`const showdowns=${page!=='turn'?JSON.stringify(showdowns):'[]'};const p=(${mathFactory.toString()})(); const run=(${(page==='turn'?solveTurn:page==='raises'?solveRaises:pushChart).toString()});
     onmessage=e=>{try{
       const g=e.data;
+      if(${page==='raises'}){
+        postMessage({result:run(g,p,x=>postMessage({progress:x}))});return;
+      }
       const sizes=g.opener?[...new Set([g.openTo,2,2.5,3])].filter((v,i)=>!i||v<Math.min(g.stacks[0]+1,g.stacks[1]+(g.opener==='SB'?0.5:0))):[null];
       const results=sizes.map((v,i)=>run(v===null?g:{...g,openTo:v},p,x=>postMessage({progress:(i+x)/sizes.length})));
       const result=results[0];
@@ -61,9 +64,10 @@ function labReport(error=''){
   if(!$('#labResult'))return;
   $('#labDetail').hidden=true;
   if(!r){
-    $('#labResult').innerHTML=`<div class="emptyState">${icon(isTurn?'solver':'grid',55)}<h2>${calcTask?'Расчёт <span id="labProgress">0%</span>':error?'Проверьте сценарий':isTurn?'Как изменится игра на ривере?':'Карта 169 стартовых рук'}</h2><p>${escaped(error)||(isTurn?'Алгоритм CFR+ перебирает все совместимые руки и карты ривера. Посмотрите, как первая ставка меняет обе стратегии.':page==='resteal'?'Сравните ответный пуш BB и фолд после открытия. В матрице колла доступны только руки открытия. Обычный колл BB и другие 3-беты исключены.':'Рассчитайте пуш SB и колл BB. Для каждого сочетания рук учтены все возможные борды. Другие размеры рейза и лимп не рассматриваются.')}</p>${calcTask?btn('Остановить','cancelLab'):''}</div>`;
+    $('#labResult').innerHTML=`<div class="emptyState">${icon(isTurn?'solver':'grid',55)}<h2>${calcTask?'Расчёт <span id="labProgress">0%</span>':error?'Проверьте сценарий':isTurn?'Как изменится игра на ривере?':'Карта 169 стартовых рук'}</h2><p>${escaped(error)||(isTurn?'Алгоритм CFR+ перебирает все совместимые руки и карты ривера. Посмотрите, как первая ставка меняет обе стратегии.':page==='raises'?'Сравните фолд, колл, повышение и олл-ин. Выберите решение в дереве, чтобы увидеть матрицу рук и EV действий.':page==='resteal'?'Сравните ответный пуш BB и фолд после открытия. В матрице колла доступны только руки открытия. Обычный колл BB и другие 3-беты исключены.':'Рассчитайте пуш SB и колл BB. Для каждого сочетания рук учтены все возможные борды. Другие размеры рейза и лимп не рассматриваются.')}</p>${calcTask?btn('Остановить','cancelLab'):''}</div>`;
     return;
   }
+  if(page==='raises'){treeReport(r);return;}
   if(!isTurn){pushReport(r);return;}
   const show=r.routes[route];
   if(riverCard<0||!show.some(l=>l.card===riverCard&&l.ip.reach))riverCard=show.find(l=>l.ip.reach)?.card??-1;
@@ -142,7 +146,7 @@ function pushReport(r){
     <p>Риск ${jam} ${num(r.risk,2)} BB · Доплата ${caller} ${num(r.owed,2)} BB. Для каждой совместимой пары карт учтены все 1 712 304 борда. ${g.opener?'Без колла BB и других 3-бетов.':'Лимпы и промежуточные рейзы исключены.'}</p>
     <div class="preGap">${r.gains.map((gain,i)=>`<div>${r.fixed===i?'При снятии фиксации':'Возможная прибавка'} ${i?caller:jam}<b>${num(gain,6)}${unit(g)}</b></div>`).join('')}</div>
     <p>${fixed?'Для фиксированной стороны показана выгода от перехода к лучшему ответу.':'Сумма возможных улучшений за раздачу (NashConv) · '+num(r.gains[0]+r.gains[1],6)+unit(g)+'. Стратегия приближённая. '+(g.mtt||g.rake?'При ICM, баунти или рейке сходимость не гарантирована.':'Увеличьте число итераций и сравните результаты.')}</p>
-    ${sizeReport}${btn('Сохранить '+seat+' от 50%','keepPush','save')}<p>В библиотеку попадут группы с частотой от 50%. Точные частоты обоих игроков сохраняются в CSV.</p>`;
+    ${sizeReport}${g.opener?btn('Перенести в 3-бет и 4-бет','expandTree','solver') : ''} ${btn('Сохранить '+seat+' от 50%','keepPush','save')}<p>В библиотеку попадут группы с частотой от 50%. Точные частоты обоих игроков сохраняются в CSV.</p>`;
 }
 const trainable=x=>x.ev!=null&&Math.abs(x.ev)>1e-6;
 function quizReport(box){

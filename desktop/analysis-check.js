@@ -50,6 +50,14 @@
   document.querySelector('[data-act="preSeat:1"]').click();
   if(!document.querySelector('.pushMap button:disabled'))return;
   window.chrome.webview.postMessage('BB resteal and opening sizes passed');
+  document.querySelector('[href="#raises"]').click();
+  while(!document.querySelector('[name=threeTo]'))await wait();
+  document.querySelector('[data-act=compute]').click();
+  while(document.querySelectorAll('.treePaths button').length!==6)await wait();
+  if(!document.querySelector('.actionEv').innerText.includes('+1,770 BB'))return;
+  document.querySelector('[data-act="treePath:1"]').click();
+  if(!document.querySelector('.treeMap button:disabled'))return;
+  window.chrome.webview.postMessage('Preflop raise tree and flat call EV passed');
   while(!document.querySelector('#updateVersion')?.textContent.match(/\d+\.\d+\.\d+/))await wait();
   document.querySelector('#updateButton').click();
   if(!document.querySelector('#updateButton')||!document.querySelector('#updateVersion').closest('dialog').open)return;
